@@ -22,7 +22,7 @@ public sealed class Youdao : IDisposable
     const string ReadTool="getNoteTextContent", WriteTool="updateMarkdownNote";
     const int Limit=32*1024*1024, Timeout=20000;
     readonly JavaScriptSerializer json=new JavaScriptSerializer { MaxJsonLength=Limit, RecursionLimit=64 };
-    readonly string group="Dayfold-"+Guid.NewGuid().ToString("N");
+    readonly string group="todolist_tool-"+Guid.NewGuid().ToString("N");
     readonly Dictionary<string,Map> schemas=new Dictionary<string,Map>();
     string key;
     Uri endpoint;
@@ -224,7 +224,7 @@ public sealed class Youdao : IDisposable
         string route=Event("endpoint",Stopwatch.StartNew());
         if(!Uri.TryCreate(Entry,route.Trim(),out endpoint))throw Protocol();
         Map hello=Call("initialize",new { protocolVersion="2024-11-05",capabilities=new Map(),
-              clientInfo=new {name="Dayfold",version="1.0"} },false);
+              clientInfo=new {name="todolist_tool",version="1.0"} },false);
         if(!hello.ContainsKey("protocolVersion"))throw Protocol();
         Post(new { jsonrpc="2.0",method="notifications/initialized",@params=new Map() });
         Map request=new Map();

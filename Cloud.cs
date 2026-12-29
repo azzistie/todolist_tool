@@ -40,6 +40,25 @@ static class Cloud
             if(File.Exists(Vault))File.Replace(path,Vault,null);else File.Move(path,Vault);
         }finally{Array.Clear(plain,0,plain.Length);if(File.Exists(path))File.Delete(path);}
     }
+    // Textarea offsets and string.Length both count UTF-16 code units.
+    static bool ValidMarks(Map row, Map marks){
+        if(marks==null||marks.Count==0)return false;
+        foreach(var field in marks){
+            if(field.Key!="goal"&&field.Key!="run"&&field.Key!="detail")return false;
+            object[] ranges=field.Value as object[];
+            if(ranges==null||ranges.Length==0)return false;
+            int length=Value(row,field.Key).Length,previousEnd=0;
+            foreach(object item in ranges){
+                object[] range=item as object[];
+                if(range==null||range.Length!=3||!(range[0] is int)||!(range[1] is int)||!(range[2] is int))return false;
+                int start=(int)range[0],end=(int)range[1],style=(int)range[2];
+                if(start<previousEnd||end<=start||end>length)return false;
+                if(!(style>=1&&style<=6||style>=11&&style<=16))return false;
+                previousEnd=end;
+            }
+        }
+        return true;
+    }
     static bool Valid(string text){
         try {
             if(String.IsNullOrWhiteSpace(text))return false;
@@ -52,7 +71,8 @@ static class Cloud
             foreach(var pair in days){
                 Map r=pair.Value as Map;
                 if(!DateTime.TryParseExact(pair.Key,"yyyy-MM-dd",CultureInfo.InvariantCulture, DateTimeStyles.None,out when)
-                    || r==null || r.Count!=3 || Value(r,"goal")==null || Value(r,"run")==null || Value(r,"detail")==null)return false;
+                    || r==null || Value(r,"goal")==null || Value(r,"run")==null || Value(r,"detail")==null)return false;
+                if(r.Count!=3&&(r.Count!=4||!r.ContainsKey("marks")||!ValidMarks(r,r["marks"] as Map)))return false;
             }
             return true;
         }catch(Exception){return false;}
@@ -96,7 +116,7 @@ static class Cloud
         if(String.IsNullOrWhiteSpace(raw))return Fail("format","有道返回了空正文，已暂停写入。请检查专用笔记是否被清空。");
         try{JSON().DeserializeObject(raw);}
         catch(Exception){return Fail("format","有道返回的正文无法解析为 JSON。已保留本机记录，未覆盖云端。");}
-        return Fail("format","有道返回的 JSON 与日折记录格式不符。请检查专用笔记中的日期和三栏内容，云端未覆盖。");
+        return Fail("format","有道返回的 JSON 与 todolist_tool 记录格式不符。请检查专用笔记中的日期、三栏内容和高亮，云端未覆盖。");
     }
     static string Envelope(string raw,string text){
         // Send the unchanged source as the write precondition after recovery.

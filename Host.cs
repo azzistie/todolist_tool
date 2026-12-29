@@ -14,6 +14,9 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 
+[assembly: AssemblyTitle("todolist_tool")]
+[assembly: AssemblyProduct("todolist_tool")]
+
 // Loopback only. One random launch URL and a separate, in-page API capability
 // per process. The port is stable so the local browser profile keeps its data.
 internal static class Host
@@ -66,7 +69,7 @@ internal static class Host
             using(EventWaitHandle wake=new EventWaitHandle(false,EventResetMode.AutoReset,
                 @"Local\Dayfold.Youdao.38671."+sid.Value,out first,acl))
             using(EventWaitHandle modern=new EventWaitHandle(false,EventResetMode.ManualReset,
-                @"Local\Dayfold.Youdao.38671.v2."+sid.Value,out firstModern,acl))
+                @"Local\Dayfold.Youdao.38671.v3."+sid.Value,out firstModern,acl))
             {
                 // Older releases listen on the same port. Never silently open
                 // their obsolete page when the user starts the fixed binary.
@@ -74,7 +77,7 @@ internal static class Host
                     if(!firstModern){wake.Set();return;}
                     modern.Dispose();
                     wake.Dispose();
-                    MessageBox.Show("旧版日折仍在运行。请先在旧版右上角「…」导出备份，关闭所有日折页面，等约 8 分钟后再打开新版。也可以在关闭页面后，从任务管理器结束旧版日折进程。无需断开有道连接。","日折 · 版本更新");
+                    MessageBox.Show("旧版程序仍在运行。请先在旧版右上角「…」导出备份，关闭旧版的所有页面，等约 8 分钟后再打开新版。也可以在关闭页面后，从任务管理器结束旧版进程。无需断开有道连接。","todolist_tool · 版本更新");
                     return;
                 }
                 LoadPage();
@@ -97,11 +100,11 @@ internal static class Host
         }
         catch(SocketException)
         {
-            MessageBox.Show("无法使用本机端口 38671，请关闭占用端口的程序后重试。","日折");
+            MessageBox.Show("无法使用本机端口 38671，请关闭占用端口的程序后重试。","todolist_tool");
         }
         catch(Exception)
         {
-            MessageBox.Show("无法启动日折，请检查默认浏览器和应用文件是否可用。","日折");
+            MessageBox.Show("无法启动 todolist_tool，请检查默认浏览器和应用文件是否可用。","todolist_tool");
         }
     }
     static void AcceptLoop(TcpListener server)
@@ -209,7 +212,7 @@ internal static class Host
     }
     static void Fail(Stream s,string status)
     {
-        string msg=status.StartsWith("413",StringComparison.Ordinal)?"请求超过 16 MB，请减少内容后重试。":"本机请求未完成，请重新打开日折。";
+        string msg=status.StartsWith("413",StringComparison.Ordinal)?"请求超过 16 MB，请减少内容后重试。":"本机请求未完成，请重新打开 todolist_tool。";
         Send(s,status,"application/json",Utf8.GetBytes("{\"ok\":false,\"error\":\""+msg+"\"}"));
     }
     static void Send(Stream s,string status,string mime,byte[] data)

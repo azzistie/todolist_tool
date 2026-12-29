@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>日折 · 时间记录</title>
+<title>todolist_tool · 时间记录</title>
 <style>*{box-sizing:border-box}
 :root{--line:#dfe5e4;--ink:#1e302e;--muted:#667370;--green:#087962;--rail:104px;--normal:180px;--row-header:50px;color-scheme:light}
 body{margin:0;padding:0 18px 16px;height:100vh;height:100dvh;display:flex;flex-direction:column;font:1rem/1.55 "Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:white;color:var(--ink)}
@@ -36,7 +36,7 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 #book[data-row="goal"] .labels .goal,#book[data-row="run"] .labels .run,#book[data-row="detail"] .labels .detail{background:#dff2ec;color:#075f50;box-shadow:inset 2px 0 var(--green)}
 .labels{width:var(--rail);position:sticky;left:0;background:#f8faf9;z-index:2;user-select:none}
 .labels>*,.stamp{display:flex;align-items:center;justify-content:center;color:#51615d;font-size:.9375rem;font-weight:550}
-.labels>*+*,.day textarea{border-top:1px solid var(--line)}
+.labels>*+*,.editor{border-top:1px solid var(--line)}
 .labels div:first-child{color:#73807e;font-weight:400;font-size:.875rem}
 .day{width:var(--normal);background:white}
 .day:last-child{border-right-color:transparent}
@@ -49,11 +49,41 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 .selected .stamp{color:#075f50;background:#dff2ec;box-shadow:inset 0 2px var(--green)}
 .selected .stamp span{color:#216857}
 .selected{background:#f6fbf9}
-.day textarea{display:block;border:0;border-top:1px solid var(--line);font-size:1rem;line-height:1.7;color:#202d2a;caret-color:var(--green);width:100%;height:100%;min-width:0;min-height:0;background:transparent;margin:0;resize:none;overflow:auto;scrollbar-width:thin;scrollbar-color:#cad6d1 transparent;outline:none;padding:11px 13px;border-radius:0;overflow-wrap:anywhere;tab-size:4}
-.day textarea:hover{background:#f4f9f7}
-.day textarea:focus{box-shadow:inset 0 0 0 1.5px #45a18e;background:white}
-.day textarea:disabled{background:#fff3e7}
-.weeks textarea{padding:6px 10px}
+.editor{position:relative;min-width:0;min-height:0;overflow:hidden;--pad:11px 13px}
+.editor:hover{background:#f4f9f7}
+.editor:focus-within{box-shadow:inset 0 0 0 1.5px #45a18e;background:white}
+.editor textarea:disabled{background:#fff3e7}
+.weeks .editor{--pad:6px 10px}
+/* Native input, caret and selection stay on top. Only marked cells need a text mirror. */
+.editor textarea,.ink{position:absolute;inset:0;display:block;width:100%;height:100%;border:0;border-radius:0;margin:0;padding:var(--pad);font:inherit;line-height:1.7;white-space:pre-wrap;overflow-wrap:break-word;tab-size:4;color:#202d2a;background:transparent}
+.editor textarea{resize:none;outline:none;caret-color:var(--green);overflow:auto;scrollbar-width:thin;scrollbar-color:#cad6d1 transparent}
+.ink{pointer-events:none;user-select:none;overflow:hidden}
+.ink+textarea{color:transparent}
+.ink+textarea::selection{color:transparent;background:#4089ee42}
+.tint{border-radius:3px}
+@media(forced-colors:active){.ink{display:none}.ink+textarea{color:CanvasText}}
+#colors,#colorMode,#swatches{display:flex;align-items:center;gap:2px}
+#colors{position:relative;gap:9px}
+#colorMode{background:#eff3f2;border-radius:7px;padding:3px}
+#colors button{padding:0 8px;min-height:28px;color:#566761;font-size:.84375rem}
+#colorMode [aria-pressed=true]{color:#08644f;background:white;box-shadow:0 1px 3px #193d3321;font-weight:600}
+#swatches button{width:30px;height:32px;padding:0}
+#swatches button::before{content:"";height:20px;width:20px;background:var(--color);border:1px solid #172a251f;border-radius:6px}
+#swatches button:hover::before{outline:1px solid #516c64;outline-offset:2px}
+#colors #clearMark{gap:4px;padding:0 5px}
+#clearMark svg{width:16px}
+#colorHint{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);padding:6px 12px;background:#213c36;color:white;white-space:nowrap;font-size:.875rem;border-radius:6px;pointer-events:none}
+@media(max-width:980px){
+ header{flex-wrap:wrap}
+ body header{height:auto;padding:7px 0}
+ #colors{order:1;flex:0 0 100%;justify-content:center}
+}
+@media(max-width:410px){
+ #colors{gap:4px}
+ #colors button{padding:0 5px}
+ #swatches button{width:26px}
+ #clearMark span{display:none}
+}
 .popup{position:absolute;top:calc(100% - 7px);border:1px solid var(--line);border-radius:9px;background:white;padding:6px;box-shadow:0 7px 24px #2339311a}
 #menu{right:0;width:158px}
 #menu button{justify-content:flex-start;width:100%;font-size:.9rem}
@@ -77,7 +107,7 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
  .nav{gap:2px}
  #month{margin-right:4px}
  .labels>*{font-size:.875rem}
- .day textarea{padding:8px 10px}
+ .editor{--pad:8px 10px}
 }
 @media(max-width:560px){
  :root{--rail:72px;--row-header:42px}
@@ -89,7 +119,7 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
  #month svg{width:12px}
  #today,#fold{font-size:.875rem;min-height:31px;padding:0 7px}
  #fold svg{display:none}
- .day textarea{padding:7px 8px}
+ .editor{--pad:7px 8px}
  .labels>*{font-size:.875rem}
  .track{border-radius:5px}
  .stamp{gap:5px;font-size:.9375rem}
@@ -139,6 +169,15 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
     <button id="today">今天</button>
     <button id="next" class="icon" aria-label="后一天"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
   </div>
+  <div id="colors" role="group" aria-label="选中文字后设置颜色">
+    <div id="colorMode">
+      <button id="background" aria-pressed="true" title="给选中的文字加底色">高亮</button>
+      <button id="foreground" aria-pressed="false" title="改变选中的文字颜色">字色</button>
+    </div>
+    <div id="swatches"></div>
+    <button id="clearMark" aria-label="清除选中文字的颜色" title="清除选中文字的颜色"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 11-12a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3L11 21H8l-4-4a1 1 0 0 1 0-1Z M9 11l7 7 M11 21h10"/></svg><span>清除</span></button>
+    <div id="colorHint" role="status" hidden>请先在编辑框里选中文字</div>
+  </div>
   <div class="nav">
     <button id="cloudBtn" title="连接有道"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18H6a4.5 4.5 0 0 1-.7-8.95 7 7 0 0 1 13.2 1.3A3.9 3.9 0 0 1 18 18H7Z"/></svg><span id="cloudText">连接有道</span></button>
     <button id="fold" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M9 4v16m6-16v16"/><path id="division" d="M3 12h18"/></svg><span id="mode">按周折叠</span></button>
@@ -156,7 +195,7 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 <input type="file" id="file" accept=".json,application/json" hidden>
 <dialog id="cloudPanel" aria-labelledby="cloudTitle">
   <div class="cloudhead"><strong id="cloudTitle">有道云笔记</strong><button id="hideCloud" title="关闭" aria-label="关闭">×</button></div>
-  <a target="_blank" rel="noopener noreferrer" href="https://note.youdao.com/web/#/file/E4922EE9EC414BC49D5AA8D7289E0292/markdown/WEBe1a18cfde6071e9ce2f0bfa06c6aa4b4/">日折时间记录.md</a>
+  <a target="_blank" rel="noopener noreferrer" href="https://note.youdao.com/web/#/file/E4922EE9EC414BC49D5AA8D7289E0292/markdown/WEBe1a18cfde6071e9ce2f0bfa06c6aa4b4/">打开有道同步笔记</a>
   <p id="cloudDesc" role="status"></p>
   <section id="authorization">
     <label for="secret">有道 API Key</label>
@@ -197,6 +236,45 @@ function weekNumber(n) {
 const fields=[['goal','目标'],['run','执行'],['detail','详细清单']];
 const fresh = () => ({goal:'',run:'',detail:''});
 const hasContent = r => fields.some(([key])=>r[key].trim().length>0);
+// Optional per-column runs are [start, end, style] in textarea UTF-16 offsets.
+// 1..6 are backgrounds, 11..16 are text colors. Never store or interpret HTML.
+const palette=[
+  ['黄','#ffe686','#906300'],['橙','#ffc799','#b34c08'],['红','#ffb9bf','#bf2542'],
+  ['绿','#a3e7c3','#08734f'],['蓝','#afd9ff','#1b5fbe'],['紫','#d6c3ff','#7540bd']
+];
+const marksOf=(r,k)=>r?.marks?.[k]??[];
+function putMarks(row,key,runs){
+  if(runs.length)(row.marks??={})[key]=runs;
+  else if(row.marks){
+    delete row.marks[key];
+    if(!Object.keys(row.marks).length)delete row.marks;
+  }
+}
+function readMarks(row,marks){
+  if(marks===undefined)return;
+  if(!marks||typeof marks!=='object'||Array.isArray(marks)||!Object.keys(marks).length||
+     Object.keys(marks).some(k=>!fields.some(([key])=>key===k)))throw Error('高亮栏目无效');
+  for(const [k] of fields){
+    if(!Object.hasOwn(marks,k))continue;
+    const runs=marks[k];
+    if(!Array.isArray(runs)||!runs.length)throw Error('高亮列表无效');
+    let prev=0;
+    for(const run of runs){
+      if(!Array.isArray(run)||run.length!==3||!run.every(Number.isInteger))throw Error('高亮格式无效');
+      const [start,end,style]=run;
+      if(start<prev||end<=start||end>row[k].length||!(style>=1&&style<=6||style>=11&&style<=16))
+        throw Error('高亮范围或颜色无效');
+      prev=end;
+    }
+    putMarks(row,k,runs.map(run=>run.slice()));
+  }
+}
+const cell=(r,k)=>({text:r?.[k]??'',marks:marksOf(r,k)});
+const sameCell=(a,b)=>a.text===b.text&&JSON.stringify(a.marks)===JSON.stringify(b.marks);
+function putCell(row,key,value){
+  row[key]=value.text;
+  putMarks(row,key,value.marks);
+}
 function readDay(r) {
   if(!r || typeof r.goal!=='string' || typeof r.run!=='string') throw Error('数据格式有误');
   let detail=r.detail;
@@ -204,7 +282,9 @@ function readDay(r) {
     if(!Array.isArray(r.tasks)||!r.tasks.every(t=>t && typeof t.text==='string')) throw Error('清单格式有误');
     detail=r.tasks.map(t=>t.text).join('\n');
   }
-  return {goal:r.goal,run:r.run,detail};
+  const row={goal:r.goal,run:r.run,detail};
+  readMarks(row,r.marks);
+  return row;
 }
 function parseBackup(raw){
   const input=JSON.parse(raw);
@@ -234,16 +314,17 @@ function parseBackup(raw){
   }
 
   function validateDays(days) {
-    if (!record(days)) reject('日折记录缺少有效的日期表');
+    if (!record(days)) reject('记录缺少有效的日期表');
     const result = {};
     for (const date of Object.keys(days).sort()) {
-      if (!validDate(date)) reject('日折记录包含无效的日期');
+      if (!validDate(date)) reject('记录包含无效的日期');
       const row = days[date];
-      if (!record(row) || Object.keys(row).length !== fields.length ||
+      if (!record(row) || Object.keys(row).some(k=>!fields.includes(k)&&k!=='marks') ||
           !fields.every(k => own(row, k) && typeof row[k] === 'string')) {
         reject(date + ' 的记录有缺失、未知或非文本的栏目');
       }
-      result[date] = { goal: row.goal, run: row.run, detail: row.detail };
+      try { result[date] = readDay(row); }
+      catch { reject(date + ' 的高亮数据无效'); }
     }
     return result;
   }
@@ -275,7 +356,7 @@ function parseBackup(raw){
     if (raw === '') return null;
     let doc;
     try { doc = JSON.parse(raw); }
-    catch { reject('笔记正文不是完整的日折 JSON'); }
+    catch { reject('笔记正文不是完整的 todolist_tool JSON'); }
     if (!record(doc) || doc.format !== 'dayfold-v2' ||
         Object.keys(doc).some(k => !['format', 'created', 'days'].includes(k)) ||
         (own(doc, 'created') && typeof doc.created !== 'string')) {
@@ -287,10 +368,12 @@ function parseBackup(raw){
 
   function encode(days) {
     const doc = { format: 'dayfold-v2', created: new Date().toISOString(), days: validateDays(days) };
-    // Encode only characters in text values. None of these punctuation marks
-    // are JSON delimiters. Consume escaped backslashes and quotes as pairs so
-    // literal backslashes, Unicode escape text and line breaks stay distinct.
-    return JSON.stringify(doc).replace(/\\["\\]|[<>&*!#_~|[\]\x60\u00a0\u2028\u2029]| {2,}/g, part => {
+    // Escape Markdown punctuation in strings, never the brackets of a marks array.
+    // Consume escaped backslashes and quotes as pairs before toggling the string flag.
+    let inside=false;
+    return JSON.stringify(doc).replace(/\\["\\]|["<>&*!#_~|[\]\x60\u00a0\u2028\u2029]| {2,}/g, part => {
+      if(part==='"'){inside=!inside;return part}
+      if(!inside)return part;
       const c = part[0] === '\\' ? part[1] : part[0];
       return ('\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')).repeat(c === ' ' ? part.length : 1);
     });
@@ -309,13 +392,13 @@ function parseBackup(raw){
     for (const date of [...keys].sort()) {
       const row = {};
       for (const field of fields) {
-        const oldValue = prior[date]?.[field] ?? '';
-        const left = here[date]?.[field] ?? '';
-        const right = there[date]?.[field] ?? '';
-        if (left === right || right === oldValue) row[field] = left;
-        else if (left === oldValue) row[field] = right;
+        const oldValue = cell(prior[date],field);
+        const left = cell(here[date],field);
+        const right = cell(there[date],field);
+        if (sameCell(left,right) || sameCell(right,oldValue)) putCell(row,field,left);
+        else if (sameCell(left,oldValue)) putCell(row,field,right);
         else {
-          row[field] = left;
+          putCell(row,field,left);
           conflicts.push({ date, field, base: oldValue, local: left, remote: right });
         }
       }
@@ -497,7 +580,7 @@ function zoom(e){
   if(!e.deltaY||(!e.ctrlKey&&!e.altKey)||(e.ctrlKey&&e.altKey))return;
   const turns=clamp(-e.deltaY/(e.deltaMode===1?3:e.deltaMode===2?1:100),-2,2);
   if(e.altKey){
-    const key=book.dataset.row||e.target?.dataset?.row;
+    const key=book.dataset.row||e.target.closest('[data-row]')?.dataset.row;
     if(!key)return;
     let t=rowTrack;
     const rect=t?.getBoundingClientRect(), frame=book.getBoundingClientRect();
@@ -523,6 +606,181 @@ $('reset').onclick=()=>{
   for(const t of book.children)layout(t);
   reveal(dayNode(selected??anchor),true);
 };
+// Replace [from,to) with "length" characters. The rest shifts without recoloring.
+function spliceMarks(runs,from,to,length,style){
+  const result=[],delta=length-(to-from);
+  function add(a,b,color){
+    if(a>=b||!color)return;
+    const prev=result.at(-1);
+    if(prev&&prev[1]===a&&prev[2]===color)prev[1]=b;
+    else result.push([a,b,color]);
+  }
+  for(const [a,b,color] of runs)add(a,Math.min(b,from),color);
+  add(from,from+length,style);
+  for(const [a,b,color] of runs)add(Math.max(a,to)+delta,b+delta,color);
+  return result;
+}
+function editedMarks(runs,old,text,before,caret){
+  if(!runs.length||old===text)return runs;
+  // The pre-edit selection disambiguates insertions in repeated text. For
+  // backspace, IME updates and undo, locate the change around the caret.
+  let [start,end]=before??[0,0],tail=end+text.length-old.length;
+  if(!before||tail<start||old.slice(0,start)!==text.slice(0,start)||old.slice(end)!==text.slice(tail)){
+    start=0;end=old.length;tail=text.length;
+    const limit=Math.min(end,tail,caret,before?.[0]??caret);
+    while(start<limit&&old[start]===text[start])start++;
+    while(end>start&&tail>start&&old[end-1]===text[tail-1]){end--;tail--}
+  }
+  // Typing inside a run extends it. Typing next to its edge stays uncolored.
+  const inside=runs.find(([a,b])=>start===end?a<start&&start<b:a<=start&&end<=b);
+  return spliceMarks(runs,start,end,tail-start,inside?.[2]);
+}
+// Textareas normalize imported Windows line breaks. Convert offsets for display
+// without rewriting an untouched backup or changing the cloud comparison.
+function editorCell(row,key){
+  const value=cell(row,key);
+  if(!value.text.includes('\r'))return value;
+  let i=0,removed=0;
+  function offset(pos){
+    for(;i<pos;i++)if(value.text[i]==='\n'&&value.text[i-1]==='\r')removed++;
+    return pos-removed;
+  }
+  return {text:value.text.replace(/\r\n?/g,'\n'),
+          marks:value.marks.map(([a,b,s])=>[offset(a),offset(b),s]).filter(([a,b])=>a<b)};
+}
+function paintText(target,text,runs){
+  const fragment=document.createDocumentFragment();
+  let pos=0;
+  for(const [a,b,style] of runs){
+    fragment.append(text.slice(pos,a));
+    const span=el('span','tint',text.slice(a,b)),colors=palette[style%10-1];
+    if(style>10)span.style.color=colors[2];
+    else span.style.backgroundColor=colors[1];
+    fragment.append(span);
+    pos=b;
+  }
+  fragment.append(text.slice(pos));
+  target.replaceChildren(fragment);
+}
+function alignInk(area){
+  const ink=area.previousElementSibling;
+  if(!ink)return;
+  // A native scrollbar may occupy part of the text area on Windows.
+  ink.style.width='calc(100% - '+(area.offsetWidth-area.clientWidth)+'px)';
+  ink.scrollTop=area.scrollTop;
+  ink.scrollLeft=area.scrollLeft;
+}
+const inkResize=new ResizeObserver(items=>items.forEach(item=>alignInk(item.target)));
+function paintArea(area,runs){
+  let ink=area.previousElementSibling;
+  if(!runs.length){
+    if(ink){inkResize.unobserve(area);ink.remove();area.onscroll=null}
+    return;
+  }
+  if(!ink){
+    ink=el('div','ink');ink.setAttribute('aria-hidden','true');
+    area.before(ink);
+    inkResize.observe(area);
+    area.onscroll=()=>alignInk(area);
+  }
+  paintText(ink,area.value,runs);
+  if(area.value.endsWith('\n'))ink.append('\u200b');
+  if(area.isConnected)alignInk(area);
+}
+
+// Keep native text undo (including IME grouping) and save the corresponding
+// color runs. A formatting-only edit has no native undo entry of its own.
+function bindEdits(a,d,key,n){
+  const r=d.record,undo=[],redo=[];
+  let before;
+  function apply(value){
+    putCell(r,key,value);paintArea(a,value.marks);persist(n,r);
+  }
+  function remember(old,format){
+    redo.length=0;
+    if(!format&&!old.marks.length&&!undo.length)return;
+    undo.push({old,format});
+    if(undo.length>64)undo.shift();
+  }
+  function revert(forward,format){
+    const [from,to]=forward?[redo,undo]:[undo,redo];
+    let i=from.length-1;
+    if(!format)while(i>=0&&(from[i].format||from[i].old.text!==a.value))i--;
+    if(i<0||from[i].format!==format||from[i].old.text!==a.value)return false;
+    to.push({old:editorCell(r,key),format});
+    const value=from[i].old;
+    from.length=i;
+    apply(value);
+    return true;
+  }
+  a.resetHistory=()=>{undo.length=redo.length=0;before=null};
+  a.setColor=style=>{
+    const old=editorCell(r,key),from=a.selectionStart,to=a.selectionEnd;
+    const marks=spliceMarks(old.marks,from,to,to-from,style);
+    if(JSON.stringify(old.marks)===JSON.stringify(marks))return;
+    remember(old,true);apply({text:old.text,marks});
+  };
+  a.onkeydown=e=>{
+    if(e.isComposing||e.altKey||!(e.ctrlKey||e.metaKey))return;
+    const k=e.key.toLowerCase();
+    if((k==='z'||k==='y')&&revert(k==='y'||e.shiftKey,true))e.preventDefault();
+  };
+  a.onbeforeinput=event=>{
+    const type=event.inputType;
+    if(event.cancelable&&(type==='historyUndo'||type==='historyRedo')&&revert(type==='historyRedo',true)){
+      event.preventDefault();return;
+    }
+    before=[a.selectionStart,a.selectionEnd];
+  };
+  a.oninput=event=>{
+    select(n);
+    const type=event.inputType,history=type==='historyUndo'||type==='historyRedo';
+    if(!history||!revert(type==='historyRedo',false)){
+      const old=editorCell(r,key);
+      const marks=editedMarks(old.marks,old.text,a.value,before,a.selectionStart);
+      if(!history&&old.text!==a.value)remember(old,false);
+      apply({text:a.value,marks});
+    }
+    before=null;
+    if(hasContent(r))extendAfter(d);
+  };
+}
+
+let activeArea,hintTimer;
+const colors=$('colors');
+// Keep the native selection when clicking or tapping the color controls.
+colors.addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault()});
+function colorSelection(style){
+  const a=activeArea;
+  if(!a?.isConnected||a.disabled||a.selectionStart===a.selectionEnd){
+    $('colorHint').hidden=false;clearTimeout(hintTimer);
+    hintTimer=setTimeout(()=>$('colorHint').hidden=true,2000);
+    return;
+  }
+  $('colorHint').hidden=true;
+  a.focus({preventScroll:true});
+  a.setColor(style);
+}
+function showPalette(foreground){
+  $('background').setAttribute('aria-pressed',String(!foreground));
+  $('foreground').setAttribute('aria-pressed',String(foreground));
+  $('swatches').replaceChildren(...palette.map(([name,bg,fg],i)=>{
+    const button=el('button');
+    button.title=name+'色'+(foreground?'文字':'高亮');
+    button.setAttribute('aria-label',button.title);
+    button.style.setProperty('--color',foreground?fg:bg);
+    button.onclick=()=>colorSelection((foreground?11:1)+i);
+    return button;
+  }));
+}
+$('background').onclick=()=>showPalette(false);
+$('foreground').onclick=()=>showPalette(true);
+$('clearMark').onclick=()=>colorSelection(0);
+showPalette(false);
+document.addEventListener('focusin',e=>{
+  if(!colors.contains(e.target))activeArea=e.target.matches('.editor textarea')?e.target:null;
+});
+
 function newDay(n){
   const d=el('div','day');
   d.dataset.day=n;
@@ -546,18 +804,16 @@ function newDay(n){
   d.append(stamp);
   const r=entries.get(n)||fresh();d.record=r;
   for(const [key,name] of fields){
-    const a=el('textarea',key);
+    const box=el('div','editor'),a=el('textarea',key);
     a.value=r[key];a.spellcheck=false;a.autocomplete='off';
     a.disabled=!valid||unread.has(n);
     a.setAttribute('aria-label',date+' '+name);
     a.dataset.row=key;
     a.onfocus=()=>{select(n);selectRow(key,d.parentNode);reveal(d)};
     a.onpointerdown=()=>{select(n);selectRow(key,d.parentNode)};
-    a.oninput=()=>{
-      select(n);r[key]=a.value;persist(n,r);
-      if(hasContent(r))extendAfter(d);
-    };
-    d.append(a);
+    bindEdits(a,d,key,n);
+    box.append(a);d.append(box);
+    paintArea(a,editorCell(r,key).marks);
   }
   return d;
 }
@@ -776,18 +1032,18 @@ function backup(){
   const days=Object.fromEntries(sorted().map(([n,r])=>[iso(n),r]));
   return JSON.stringify({format:'dayfold-v2',created:new Date().toISOString(),days},null,2);
 }
-$('backup').onclick=()=>download(backup(),'application/json','日折备份_'+iso(now)+'.json');
+$('backup').onclick=()=>download(backup(),'application/json','todolist_tool_备份_'+iso(now)+'.json');
 $('csv').onclick=()=>{
   const rows=[['日期','星期','目标','执行','详细清单']];
   for(const [n,r] of sorted())rows.push([iso(n),names[weekday(n)],r.goal,r.run,r.detail]);
   const quote=s=>'"'+s.replace(/^(?=\s*[=+\-@])/,"'").replace(/"/g,'""')+'"';
-  download('\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\r\n'),'text/csv;charset=utf-8','时间记录_'+iso(now)+'.csv');
+  download('\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\r\n'),'text/csv;charset=utf-8','todolist_tool_'+iso(now)+'.csv');
 };
 $('restore').onclick=()=>{closePop();$('file').click()};
 $('file').onchange=async()=>{
   const file=$('file').files[0];$('file').value='';if(!file)return;
   let data;
-  try{data=parseBackup(await file.text())}catch{return alert('请选择从日折导出的完整 JSON 备份。已有记录未改变。')}
+  try{data=parseBackup(await file.text())}catch{return alert('请选择从 todolist_tool 导出的完整 JSON 备份。已有记录未改变。')}
   if(!data.size)return alert('该备份中没有记录。');
   const overlap=[...data.keys()].filter(n=>entries.has(n)).length;
   if(!confirm('导入 '+data.size+' 天记录？'+(overlap?'将覆盖 '+overlap+' 个日期的现有内容。':'')+'其他日期不受影响。'))return;
@@ -824,7 +1080,7 @@ let connected=false,cloudBusy=false,cloudApplying=false,cloudDirty=false;
 let timer,again=false,retryMs=20000,review=null,lastCheck=0,ready=false;
 let declinedRecovery=null;
 const panel=$('cloudPanel');
-const localDays=()=>Object.fromEntries(sorted().map(([n,r])=>[iso(n),{goal:r.goal,run:r.run,detail:r.detail}]));
+const localDays=()=>Object.fromEntries(sorted().map(([n,r])=>[iso(n),readDay(r)]));
 function failure(code,message){return Object.assign(new Error(message),{code})}
 async function request(op,args={}){
   let result;
@@ -834,7 +1090,7 @@ async function request(op,args={}){
       body:JSON.stringify({op,...args}),signal:AbortSignal.timeout(145000)});
     if(!r.ok)throw Error();
     result=await r.json();
-  }catch{throw failure('local','本机同步服务未响应。请重新双击打开日折，之后会自动重试。')}
+  }catch{throw failure('local','本机同步服务未响应。请重新双击打开 todolist_tool，之后会自动重试。')}
   if(!result.ok)throw failure(result.code,result.message||'同步未完成，已保留本机记录。');
   return result;
 }
@@ -936,16 +1192,23 @@ function useCloud(start,confirmed){
     try{
       for(const key of updates){
         const old=current[key]||fresh(),next=combined[key]||fresh();
-        if(fields.every(([k])=>old[k]===next[k]))continue;
+        if(fields.every(([k])=>sameCell(cell(old,k),cell(next,k))))continue;
         const n=fromISO(key),node=dayNode(n);
         const row=node?.record??entries.get(n)??fresh();
-        for(const [i,[k]] of fields.entries()){
-          if(row[k]===next[k])continue;
-          row[k]=next[k];
+        for(const [k] of fields){
+          const value=cell(next,k);
+          if(sameCell(cell(row,k),value))continue;
+          putCell(row,k,value);
           if(!node)continue;
-          const area=node.children[i+1],a=area.selectionStart,b=area.selectionEnd;
-          area.value=next[k];
-          if(document.activeElement===area)area.setSelectionRange(a,b);
+          const area=node.querySelector('textarea.'+k);
+          area.resetHistory();
+          const display=editorCell(row,k);
+          if(area.value!==display.text){
+            const a=area.selectionStart,b=area.selectionEnd;
+            area.value=display.text;
+            if(document.activeElement===area)area.setSelectionRange(a,b);
+          }
+          paintArea(area,display.marks);
         }
         persist(n,row);
       }
@@ -963,11 +1226,15 @@ function showConflict(){
   const label=fields.find(([key])=>key===c.field)[1];
   box.replaceChildren(el('strong','',c.date+' · '+label+'  ('+(review.i+1)+'/'+review.conflicts.length+')'));
   for(const [key,name] of [['local','保留本机'],['remote','保留有道'],['both','两份都保留']]){
-    if(key==='both'&&(!c.local||!c.remote))continue;
+    if(key==='both'&&(!c.local.text||!c.remote.text))continue;
     const l=el('label'),input=el('input');
     input.name='version';input.type='radio';input.value=key;
     l.append(input,el('span','',name));box.append(l);
-    if(key!=='both')box.append(el('pre','',c[key]||'（已清空）'));
+    if(key!=='both'){
+      const preview=el('pre');
+      paintText(preview,c[key].text||'（已清空）',c[key].marks);
+      box.append(preview);
+    }
   }
   showStatus('需要合并','同一格在两处被改过。确认前不会覆盖两边的记录。','problem');
   controls();
@@ -976,9 +1243,14 @@ function choose(){
   const choice=$('conflictBox').querySelector('input:checked');
   if(!choice)return showStatus('需要合并','请选择要保留的内容。','problem');
   const r=review,c=r.conflicts[r.i];
-  const value=choice.value==='both'?c.local+'\n'+c.remote:c[choice.value];
+  let value=c[choice.value];
+  if(choice.value==='both'){
+    const shift=c.local.text.length+1;
+    value={text:c.local.text+'\n'+c.remote.text,
+           marks:c.local.marks.concat(c.remote.marks.map(([a,b,s])=>[a+shift,b+shift,s]))};
+  }
   const row=r.days[c.date]??=fresh();
-  row[c.field]=value;if(!hasContent(row))delete r.days[c.date];
+  putCell(row,c.field,value);if(!hasContent(row))delete r.days[c.date];
   if(++r.i<r.conflicts.length)return showConflict();
   review=null;controls();sync('',r);
 }
