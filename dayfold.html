@@ -1,0 +1,1082 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>日折 · 时间记录</title>
+<style>*{box-sizing:border-box}
+:root{--line:#dfe5e4;--ink:#1e302e;--muted:#667370;--green:#087962;--rail:104px;--normal:180px;--row-header:50px;color-scheme:light}
+body{margin:0;padding:0 18px 16px;height:100vh;height:100dvh;display:flex;flex-direction:column;font:1rem/1.55 "Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:white;color:var(--ink)}
+[hidden]{display:none!important}
+button,input,textarea{color:inherit;font:inherit}
+button{cursor:pointer;user-select:none;background:transparent;border:none;border-radius:6px;padding:0 10px;min-height:34px;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;font-size:.9375rem}
+button:hover{background:#eff3f2}
+button:focus-visible,input:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+button:disabled{opacity:.4;cursor:default}
+svg{width:18px;height:18px;flex:none}
+svg:not([stroke]){fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+header,.nav,.cal-top,#jump{display:flex;align-items:center}
+header{flex:none;position:relative;z-index:3;justify-content:space-between;height:62px;gap:5px}
+.nav{gap:4px}
+.icon{width:34px;padding:0;color:#43534f}
+#month{font-size:1.125rem;font-weight:650;padding:0 7px;margin-left:-5px;margin-right:10px;font-variant-numeric:tabular-nums}
+#month svg{width:15px;color:var(--muted)}
+#today,#fold{border:1px solid var(--line)}
+#fold[aria-pressed=true]{color:var(--green);border-color:#adcec4;background:#f2faf6}
+#fold[aria-pressed=true] #division{display:none}
+#notice{color:#923d19;background:#fff7ed;padding:6px 10px;font-size:.875rem;margin-bottom:6px}
+#book{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#c6cfcd transparent;overflow-anchor:none}
+.track{display:flex;width:100%;height:100%;min-height:340px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:#c5cfcc transparent;border:1px solid var(--line);border-radius:8px;position:relative;isolation:isolate;--rows:var(--row-header) 20fr 25fr 55fr}
+.weeks .track{height:calc((100% - 12px)/2);min-height:300px;--row-header:42px;--rows:var(--row-header) 24fr 28fr 48fr}
+.weeks .track+.track{margin-top:12px}
+.labels,.day{display:grid;grid-template-rows:var(--rows);grid-template-columns:minmax(0,1fr);flex:none;height:100%;border-right:1px solid var(--line)}
+#book.sized .track{height:auto;min-height:0;--rows:var(--row-header) var(--goal-h) var(--run-h) var(--detail-h)}
+#book.sized .labels,#book.sized .day{height:auto}
+.labels button{border-radius:0;min-height:0;padding:0;width:100%}
+#book[data-row="goal"] .labels .goal,#book[data-row="run"] .labels .run,#book[data-row="detail"] .labels .detail{background:#dff2ec;color:#075f50;box-shadow:inset 2px 0 var(--green)}
+.labels{width:var(--rail);position:sticky;left:0;background:#f8faf9;z-index:2;user-select:none}
+.labels>*,.stamp{display:flex;align-items:center;justify-content:center;color:#51615d;font-size:.9375rem;font-weight:550}
+.labels>*+*,.day textarea{border-top:1px solid var(--line)}
+.labels div:first-child{color:#73807e;font-weight:400;font-size:.875rem}
+.day{width:var(--normal);background:white}
+.day:last-child{border-right-color:transparent}
+.stamp{min-height:0;gap:7px;border-radius:0;background:#f8faf9;font-weight:600;font-variant-numeric:tabular-nums;padding:0 1px;font-size:1rem}
+.stamp span{color:var(--muted);font-size:.875rem;font-weight:400}
+.weekend .stamp:not(.selected .stamp){background:#f5f7f7;color:#77827f}
+.now .stamp,.now .stamp span{color:var(--green)}
+.now .stamp:after{content:"";width:5px;height:5px;background:var(--green);border-radius:100%}
+.stamp:hover{background:#eaf1ee}
+.selected .stamp{color:#075f50;background:#dff2ec;box-shadow:inset 0 2px var(--green)}
+.selected .stamp span{color:#216857}
+.selected{background:#f6fbf9}
+.day textarea{display:block;border:0;border-top:1px solid var(--line);font-size:1rem;line-height:1.7;color:#202d2a;caret-color:var(--green);width:100%;height:100%;min-width:0;min-height:0;background:transparent;margin:0;resize:none;overflow:auto;scrollbar-width:thin;scrollbar-color:#cad6d1 transparent;outline:none;padding:11px 13px;border-radius:0;overflow-wrap:anywhere;tab-size:4}
+.day textarea:hover{background:#f4f9f7}
+.day textarea:focus{box-shadow:inset 0 0 0 1.5px #45a18e;background:white}
+.day textarea:disabled{background:#fff3e7}
+.weeks textarea{padding:6px 10px}
+.popup{position:absolute;top:calc(100% - 7px);border:1px solid var(--line);border-radius:9px;background:white;padding:6px;box-shadow:0 7px 24px #2339311a}
+#menu{right:0;width:158px}
+#menu button{justify-content:flex-start;width:100%;font-size:.9rem}
+#menu button:first-child{border-bottom:1px solid var(--line);border-radius:5px 5px 0 0;margin-bottom:3px}
+#calendar{left:0;width:min(306px,calc(100vw - 20px));padding:12px;max-height:calc(100dvh - 64px);overflow-y:auto}
+.cal-top,#jump{justify-content:space-between}
+.cal-top button{font-size:1.4rem;width:36px}
+#dates{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin-top:6px}
+#dates span{font-size:.8125rem;color:var(--muted);text-align:center}
+#dates button{position:relative;font-size:.875rem;padding:0}
+#dates .outside{color:#899592}
+#dates .has:after{content:"";position:absolute;bottom:2px;height:4px;width:4px;background:currentColor;border-radius:100%}
+#dates .current{color:white;background:var(--green)}
+#jump{border-top:1px solid var(--line);margin-top:10px;padding-top:9px}
+#jump input{border:1px solid var(--line);padding:4px 6px;min-width:0;border-radius:5px;font-size:.9375rem}
+#jump button{color:var(--green)}
+@media(max-width:850px){
+ :root{--rail:84px;--row-header:44px}
+ body{padding:0 10px 10px}
+ header{height:54px}
+ .nav{gap:2px}
+ #month{margin-right:4px}
+ .labels>*{font-size:.875rem}
+ .day textarea{padding:8px 10px}
+}
+@media(max-width:560px){
+ :root{--rail:72px;--row-header:42px}
+ body{padding:0 5px 5px}
+ header{gap:2px;height:49px}
+ .nav{gap:0}
+ .icon{width:27px}
+ #month{font-size:1rem;gap:2px;margin:0 1px 0 0;padding:0 4px}
+ #month svg{width:12px}
+ #today,#fold{font-size:.875rem;min-height:31px;padding:0 7px}
+ #fold svg{display:none}
+ .day textarea{padding:7px 8px}
+ .labels>*{font-size:.875rem}
+ .track{border-radius:5px}
+ .stamp{gap:5px;font-size:.9375rem}
+}
+@media(max-width:355px){
+ #month{font-size:.88rem}
+ #month svg{display:none}
+ .icon{width:23px}
+ #today,#fold{padding:0 4px}
+}
+
+#cloudBtn{font-size:.875rem;color:var(--green);gap:6px}
+#cloudBtn svg{width:17px}
+#cloudBtn[data-state=problem]{color:#a25023}
+#cloudPanel{max-width:min(440px,95vw);max-height:89dvh;padding:20px 22px;border:1px solid var(--line);border-radius:12px;color:var(--ink);box-shadow:0 16px 64px #1f352f22;font-size:.9375rem}
+#cloudPanel::backdrop{background:#18292238}
+.cloudhead,.cloudActions{display:flex;align-items:center;gap:6px}
+.cloudhead{justify-content:space-between;font-size:1.14rem;margin-bottom:5px}
+#hideCloud{font-size:1.375rem;line-height:1;padding:0 8px}
+#cloudPanel a{color:var(--green);text-underline-offset:3px}
+#cloudPanel p{font-size:.875rem;color:var(--muted);line-height:1.65}
+#cloudPanel label{display:block;font-size:.9375rem;margin-bottom:6px}
+#secret{background:#f9fbfa;color:var(--ink);border:1px solid #cfd9d5;padding:8px;width:100%;border-radius:6px}
+.cloudActions{justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.cloudActions button{font-size:.875rem;min-height:35px}
+#disconnect{margin-right:auto;color:#915234}
+#syncNow{background:var(--green);color:white;padding:0 14px}
+#cloudDesc.error{color:#a25023}
+#conflictBox pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f6f5;max-height:148px;overflow:auto;padding:8px;border-radius:4px;font:inherit;margin:4px 0 10px}
+#conflictBox label{display:flex;align-items:center;gap:5px;cursor:pointer}
+#conflictBox input{accent-color:var(--green)}
+@media(max-width:665px){#cloudBtn span{display:none}#cloudBtn{padding:0 6px}#cloudBtn[data-state=problem]{background:#fff1e2}}
+</style>
+</head>
+<body>
+<header>
+  <div class="nav">
+    <div class="jump">
+      <button id="month" title="跳转到指定日期" aria-label="选择日期" aria-expanded="false" aria-controls="calendar"><span id="period"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="popup" id="calendar" hidden>
+        <div class="cal-top"><button id="pm" title="上个月" aria-label="上个月">‹</button><strong id="caption"></strong><button id="nm" title="下个月" aria-label="下个月">›</button></div>
+        <div id="dates"></div>
+        <form id="jump"><input type="date" id="jumpDate" min="0100-01-01" max="9998-12-31" required aria-label="指定日期"><button>前往</button></form>
+      </div>
+    </div>
+    <button id="prev" class="icon" aria-label="前一天"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+    <button id="today">今天</button>
+    <button id="next" class="icon" aria-label="后一天"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+  </div>
+  <div class="nav">
+    <button id="cloudBtn" title="连接有道"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18H6a4.5 4.5 0 0 1-.7-8.95 7 7 0 0 1 13.2 1.3A3.9 3.9 0 0 1 18 18H7Z"/></svg><span id="cloudText">连接有道</span></button>
+    <button id="fold" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M9 4v16m6-16v16"/><path id="division" d="M3 12h18"/></svg><span id="mode">按周折叠</span></button>
+    <button id="more" class="icon" title="更多" aria-label="更多选项" aria-controls="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
+    <div id="menu" class="popup" hidden>
+      <button id="reset">重置全部列宽</button>
+      <button id="backup">导出备份</button>
+      <button id="restore">导入备份</button>
+      <button id="csv">导出 CSV</button>
+    </div>
+  </div>
+</header>
+<div id="notice" role="alert" hidden></div>
+<main id="book" aria-label="时间记录"></main>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<dialog id="cloudPanel" aria-labelledby="cloudTitle">
+  <div class="cloudhead"><strong id="cloudTitle">有道云笔记</strong><button id="hideCloud" title="关闭" aria-label="关闭">×</button></div>
+  <a target="_blank" rel="noopener noreferrer" href="https://note.youdao.com/web/#/file/E4922EE9EC414BC49D5AA8D7289E0292/markdown/WEBe1a18cfde6071e9ce2f0bfa06c6aa4b4/">日折时间记录.md</a>
+  <p id="cloudDesc" role="status"></p>
+  <section id="authorization">
+    <label for="secret">有道 API Key</label>
+    <input type="password" autocomplete="off" placeholder="只在本机填写" id="secret" spellcheck="false" maxlength="4096">
+    <p>用同一有道账号在<a href="https://mopen.163.com/" rel="noopener noreferrer" target="_blank">网易智能开发者平台</a>创建密钥。验证后由当前 Windows 用户加密保存。</p>
+  </section>
+  <div id="conflictBox" hidden></div>
+  <div class="cloudActions">
+    <button id="disconnect" hidden>断开连接</button>
+    <button id="cancelSetup">暂时离线</button>
+    <button id="syncNow">连接并同步</button>
+  </div>
+</dialog>
+
+<script>
+'use strict';
+// Store calendar days as UTC day numbers. Only "today" reads the device's local clock.
+const DAY = 86400000;
+const dateOf = n => new Date(n*DAY);
+const dayOf = (y,m,d) => Math.floor(Date.UTC(y,m,d)/DAY);
+function localToday(t=new Date()){ return dayOf(t.getFullYear(), t.getMonth(), t.getDate()); }
+const iso = n => dateOf(n).toISOString().slice(0,10);
+const firstDay=dayOf(100,0,1), lastDay=dayOf(9998,11,31);
+function fromISO(s){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(s)) return NaN;
+  const n=Date.parse(s+'T00:00:00Z')/DAY;
+  return n>=firstDay && n<=lastDay && iso(n)===s ? n : NaN;
+}
+const clamp = (v,a,b) => Math.min(Math.max(v,a),b);
+const weekday = n => ((n+3)%7+7)%7;
+const monday = n => n-weekday(n);
+const names = [...'一二三四五六日'].map(x=>'周'+x);
+const monthLabel = n => dateOf(n).getUTCFullYear()+'年'+(dateOf(n).getUTCMonth()+1)+'月';
+function weekNumber(n) {
+  const year=dateOf(monday(n)+3).getUTCFullYear();
+  return {year,week:1+(monday(n)-monday(dayOf(year,0,4)))/7};
+}
+const fields=[['goal','目标'],['run','执行'],['detail','详细清单']];
+const fresh = () => ({goal:'',run:'',detail:''});
+const hasContent = r => fields.some(([key])=>r[key].trim().length>0);
+function readDay(r) {
+  if(!r || typeof r.goal!=='string' || typeof r.run!=='string') throw Error('数据格式有误');
+  let detail=r.detail;
+  if(typeof detail!=='string'){
+    if(!Array.isArray(r.tasks)||!r.tasks.every(t=>t && typeof t.text==='string')) throw Error('清单格式有误');
+    detail=r.tasks.map(t=>t.text).join('\n');
+  }
+  return {goal:r.goal,run:r.run,detail};
+}
+function parseBackup(raw){
+  const input=JSON.parse(raw);
+  if(!input || !['dayfold-v1','dayfold-v2'].includes(input.format) || !input.days || Array.isArray(input.days) || typeof input.days!=='object') throw Error('备份格式有误');
+  const result=new Map();
+  for(const [key,r] of Object.entries(input.days)){
+    const n=fromISO(key);
+    if(!Number.isFinite(n)) throw Error('日期无效');
+    const entry=readDay(r);
+    if(hasContent(entry)) result.set(n,entry);
+  }
+  return result;
+}
+
+// Shared by the diary and its synchronizer. No browser or storage dependencies.
+(() => {
+  'use strict';
+  const fields = ['goal', 'run', 'detail'];
+  const own = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+  const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const reject = message => { throw new Error(message + '，已停止同步以保护原内容。'); };
+
+  function validDate(key) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || key.startsWith('0000')) return false;
+    const value = Date.parse(key + 'T00:00:00Z');
+    return Number.isFinite(value) && new Date(value).toISOString().slice(0, 10) === key;
+  }
+
+  function validateDays(days) {
+    if (!record(days)) reject('日折记录缺少有效的日期表');
+    const result = {};
+    for (const date of Object.keys(days).sort()) {
+      if (!validDate(date)) reject('日折记录包含无效的日期');
+      const row = days[date];
+      if (!record(row) || Object.keys(row).length !== fields.length ||
+          !fields.every(k => own(row, k) && typeof row[k] === 'string')) {
+        reject(date + ' 的记录有缺失、未知或非文本的栏目');
+      }
+      result[date] = { goal: row.goal, run: row.run, detail: row.detail };
+    }
+    return result;
+  }
+
+  // JSON.parse keeps only the last occurrence of a duplicate key. Inspect the
+  // already valid JSON for collisions before using it as a source of truth.
+  function checkKeys(text) {
+    const stack = [];
+    const tokens = /"(?:[^"\\]|\\.)*"|[{}]/g;
+    let token;
+    while ((token = tokens.exec(text))) {
+      if (token[0] === '{') stack.push(new Set());
+      else if (token[0] === '}') stack.pop();
+      else {
+        let end = tokens.lastIndex;
+        while (end < text.length && /\s/.test(text[end])) ++end;
+        if (text[end] !== ':') continue;
+        const key = JSON.parse(token[0]);
+        const seen = stack[stack.length - 1];
+        if (seen.has(key)) reject('笔记中有重复的日期或字段');
+        seen.add(key);
+      }
+    }
+  }
+
+  function decode(text) {
+    if (typeof text !== 'string') reject('无法确认笔记正文');
+    const raw = text.trim();
+    if (raw === '') return null;
+    let doc;
+    try { doc = JSON.parse(raw); }
+    catch { reject('笔记正文不是完整的日折 JSON'); }
+    if (!record(doc) || doc.format !== 'dayfold-v2' ||
+        Object.keys(doc).some(k => !['format', 'created', 'days'].includes(k)) ||
+        (own(doc, 'created') && typeof doc.created !== 'string')) {
+      reject('笔记格式不受支持或存在其他内容');
+    }
+    checkKeys(raw);
+    return validateDays(doc.days);
+  }
+
+  function encode(days) {
+    const doc = { format: 'dayfold-v2', created: new Date().toISOString(), days: validateDays(days) };
+    // Encode only characters in text values. None of these punctuation marks
+    // are JSON delimiters. Consume escaped backslashes and quotes as pairs so
+    // literal backslashes, Unicode escape text and line breaks stay distinct.
+    return JSON.stringify(doc).replace(/\\["\\]|[<>&*!#_~|[\]\x60\u00a0\u2028\u2029]| {2,}/g, part => {
+      const c = part[0] === '\\' ? part[1] : part[0];
+      return ('\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')).repeat(c === ' ' ? part.length : 1);
+    });
+  }
+
+  function same(a, b) {
+    if (a == null || b == null) return a === b;
+    return JSON.stringify(validateDays(a)) === JSON.stringify(validateDays(b));
+  }
+
+  function merge(base, local, remote) {
+    const prior = base === null ? {} : validateDays(base);
+    const here = validateDays(local), there = validateDays(remote);
+    const keys = new Set([...Object.keys(prior), ...Object.keys(here), ...Object.keys(there)]);
+    const days = {}, conflicts = [];
+    for (const date of [...keys].sort()) {
+      const row = {};
+      for (const field of fields) {
+        const oldValue = prior[date]?.[field] ?? '';
+        const left = here[date]?.[field] ?? '';
+        const right = there[date]?.[field] ?? '';
+        if (left === right || right === oldValue) row[field] = left;
+        else if (left === oldValue) row[field] = right;
+        else {
+          row[field] = left;
+          conflicts.push({ date, field, base: oldValue, local: left, remote: right });
+        }
+      }
+      if (fields.some(k => row[k] !== '') || (here[date] && there[date])) days[date] = row;
+    }
+    return { days, conflicts };
+  }
+
+  globalThis.DayMerge = Object.freeze({ decode, encode, merge, same });
+})();
+
+const $=id=>document.getElementById(id);
+const book=$('book');
+const prefix='dayfold:2:', oldPrefix='dayfold:1:', viewKey='dayfold:view', widthKey='dayfold:widths';
+const heightKey='dayfold:row-scales', rowScales=new Map();
+let rowSaved=true, rowTrack=null;
+const entries=new Map(), widths=new Map(), failed=new Set(), unread=new Set(), oldDays=new Set();
+let now=localToday(), anchor=now, selected=null, folded=false, lo=now, hi=now;
+let storeOK=true, layoutSaved=true, drawing=false, reflow, scrollTimer;
+const keyOf=n=>prefix+iso(n);
+const el=(tag,cls='',text='')=>{
+  const node=document.createElement(tag);node.className=cls;node.textContent=text;return node;
+};
+function updateNotice(){
+  const notice=$('notice');
+  notice.textContent=unread.size?'部分旧记录无法读取，对应日期已锁定。':
+    (!storeOK||failed.size)?'本机未能保存，请先从右上角导出备份。':
+    (!layoutSaved||!rowSaved)?'部分尺寸设置仅在本次打开期间有效。':'';
+  notice.hidden=!notice.textContent;
+}
+// The first edit of a v1 day writes a v2 record. Original lists stay untouched.
+function load(){
+  try{
+    folded=localStorage.getItem(viewKey)==='week';
+    for(const p of [oldPrefix,prefix]){
+      for(let i=0;i<localStorage.length;i++){
+        const key=localStorage.key(i);
+        if(!key?.startsWith(p))continue;
+        const n=fromISO(key.slice(p.length));
+        if(!Number.isFinite(n))continue;
+        if(p===oldPrefix)oldDays.add(n);
+        try{
+          const data=readDay(JSON.parse(localStorage.getItem(key)));
+          if(hasContent(data))entries.set(n,data);else entries.delete(n);
+          unread.delete(n);
+        }catch{unread.add(n)}
+      }
+    }
+    try{
+      const settings=JSON.parse(localStorage.getItem(widthKey)||'{}');
+      for(const [s,value] of Object.entries(settings)){
+        const n=fromISO(s);
+        if(Number.isFinite(n)&&(value==='full'||(Number.isFinite(value)&&value>0)))widths.set(n,value);
+      }
+    }catch{layoutSaved=false}
+    try{
+      const saved=JSON.parse(localStorage.getItem(heightKey)||'{}');
+      for(const [key] of fields){
+        if(Number.isFinite(saved[key])&&saved[key]>0)rowScales.set(key,saved[key]);
+      }
+    }catch{rowSaved=false}
+    localStorage.setItem(viewKey,folded?'week':'line');
+  }catch{storeOK=false}
+  updateNotice();
+}
+function persist(n,r){
+  const used=hasContent(r);
+  if(used)entries.set(n,r);else entries.delete(n);
+  try{
+    if(unread.has(n))throw Error('无法覆盖损坏的记录');
+    if(used||oldDays.has(n))localStorage.setItem(keyOf(n),JSON.stringify(used?r:fresh()));
+    else localStorage.removeItem(keyOf(n));
+    failed.delete(n);storeOK=true;
+  }catch{failed.add(n)}
+  updateNotice();
+  if(!cloudApplying)changedLocally();
+}
+function saveWidths(){
+  try{
+    const prefs=Object.fromEntries([...widths].map(([n,w])=>[iso(n),w]));
+    localStorage.setItem(widthKey,JSON.stringify(prefs));layoutSaved=true;
+  }catch{layoutSaved=false}
+  updateNotice();
+}
+function dataBounds(){
+  for(const n of entries.keys()){lo=Math.min(lo,n);hi=Math.max(hi,Math.min(n+1,lastDay))}
+}
+function select(n){
+  if(selected!==n){
+    const prior=book.querySelector('.selected');
+    if(prior){prior.classList.remove('selected');prior.firstElementChild.setAttribute('aria-pressed','false')}
+    const day=dayNode(n);
+    if(day){day.classList.add('selected');day.firstElementChild.setAttribute('aria-pressed','true')}
+    selected=n;
+  }
+  anchor=n;
+  $('period').textContent=monthLabel(n);
+}
+function dayNode(n){return book.querySelector('[data-day="'+n+'"]')}
+const dayNumber=d=>Number(d.dataset.day);
+const startOf=t=>dayNumber(t.children[1]);
+const endOf=t=>dayNumber(t.lastElementChild);
+function metrics(track){
+  const rail=track.firstElementChild.offsetWidth;
+  const space=Math.max(1,track.clientWidth-rail);
+  const cols=clamp(Math.floor(space/135),1,7);
+  return {rail,space,cols,normal:Math.floor(space/cols*64)/64};
+}
+function setWidth(d,m){
+  const requested=widths.get(dayNumber(d));
+  const w=requested==='full'?m.space:(requested??m.normal);
+  d.style.width=clamp(w,Math.min(116,m.space),m.space)+'px';
+}
+function layout(track){
+  const m=metrics(track);
+  for(const d of track.querySelectorAll('.day'))setWidth(d,m);
+}
+function xRange(d){
+  const t=d.parentNode;
+  const {space,rail}=metrics(t);
+  const x=d.getBoundingClientRect().left-t.getBoundingClientRect().left-t.clientLeft-rail;
+  return {t,space,x,w:d.getBoundingClientRect().width};
+}
+function reveal(d,center=false){
+  if(!d)return;
+  const {t,space,x,w}=xRange(d);
+  const delta=center?x+(w-space)/2:x<0?x:Math.max(0,x+w-space);
+  if(Math.abs(delta)>.5)t.scrollLeft+=delta;
+}
+function resizeDay(d,value){
+  const n=dayNumber(d);
+  if(value==null)widths.delete(n);else widths.set(n,value);
+  setWidth(d,metrics(d.parentNode));
+  // Keep the active editor, IME composition, selection and undo stack intact.
+  reveal(d,true);
+  saveWidths();
+}
+function selectRow(key,track){
+  book.dataset.row=key;rowTrack=track;
+}
+// Save each height relative to its normal size so the weekly layout stays compact.
+function rowGeometry(track){
+  const header=parseFloat(getComputedStyle(track).getPropertyValue('--row-header'));
+  const total=folded?Math.max(300,(book.clientHeight-12)/2):Math.max(340,book.clientHeight);
+  const area=total-header-2;
+  const shares=folded?[.24,.28,.48]:[.20,.25,.55];
+  const max=Math.max(96,book.clientHeight-header-4);
+  return fields.map(([key],i)=>{
+    const normal=area*shares[i];
+    return {key,normal,max,height:clamp(normal*(rowScales.get(key)??1),56,max)};
+  });
+}
+function applyHeights(track=book.firstElementChild){
+  if(!track)return;
+  if(rowScales.size){
+    for(const {key,height} of rowGeometry(track))book.style.setProperty('--'+key+'-h',height+'px');
+  }
+  book.classList.toggle('sized',rowScales.size>0);
+}
+function adjustRow(track,key,turns){
+  const i=fields.findIndex(([k])=>k===key);
+  if(i<0||!track)return;
+  const label=track.firstElementChild.children[i+1];
+  const before=label.getBoundingClientRect().top;
+  const {normal,max,height}=rowGeometry(track)[i];
+  if(turns===null)rowScales.delete(key);
+  else rowScales.set(key,clamp(height*Math.pow(1.20,turns),56,max)/normal);
+  applyHeights(track);
+  // Growing earlier weeks must not push the week being edited out of view.
+  const box=label.getBoundingClientRect(),viewport=book.getBoundingClientRect();
+  const y=clamp(before,viewport.top,Math.max(viewport.top,viewport.bottom-box.height));
+  if(Math.abs(box.top-y)>.5)book.scrollTop+=box.top-y;
+  try{
+    localStorage.setItem(heightKey,JSON.stringify(Object.fromEntries(rowScales)));rowSaved=true;
+  }catch{rowSaved=false}
+  updateNotice();
+}
+function zoom(e){
+  if(!e.deltaY||(!e.ctrlKey&&!e.altKey)||(e.ctrlKey&&e.altKey))return;
+  const turns=clamp(-e.deltaY/(e.deltaMode===1?3:e.deltaMode===2?1:100),-2,2);
+  if(e.altKey){
+    const key=book.dataset.row||e.target?.dataset?.row;
+    if(!key)return;
+    let t=rowTrack;
+    const rect=t?.getBoundingClientRect(), frame=book.getBoundingClientRect();
+    if(!book.dataset.row||!t?.isConnected||rect.bottom<=frame.top||rect.top>=frame.bottom){
+      t=e.target?.closest?.('.track')||dayNode(anchor)?.parentNode;
+    }
+    if(!t)return;
+    e.preventDefault();
+    selectRow(key,t);
+    adjustRow(t,key,turns);
+    return;
+  }
+  if(selected==null)return;
+  const d=dayNode(selected);if(!d)return;
+  const {space,w}=xRange(d);
+  e.preventDefault();
+  const desired=clamp(Math.round(w*Math.pow(1.28,turns)),Math.min(116,space),space);
+  resizeDay(d,desired>=space?'full':desired);
+}
+book.addEventListener('wheel',zoom,{passive:false});
+$('reset').onclick=()=>{
+  closePop();widths.clear();saveWidths();
+  for(const t of book.children)layout(t);
+  reveal(dayNode(selected??anchor),true);
+};
+function newDay(n){
+  const d=el('div','day');
+  d.dataset.day=n;
+  if(n===now)d.classList.add('now');
+  if(weekday(n)>4)d.classList.add('weekend');
+  const date=iso(n);
+  const stamp=el('button','stamp',date.slice(5).replace('-','/'));
+  stamp.append(el('span','',names[weekday(n)]));
+  stamp.setAttribute('aria-label',date+' '+names[weekday(n)]+(n===now?' 今天':''));
+  stamp.title=date+'  ·  Ctrl + 滚轮调整列宽，双击放大或还原';
+  stamp.setAttribute('aria-pressed',String(n===selected));
+  if(n===selected)d.classList.add('selected');
+  const valid=n>=firstDay&&n<=lastDay;
+  stamp.disabled=!valid;
+  stamp.onclick=()=>{selectRow('',null);select(n);reveal(d)};
+  stamp.ondblclick=()=>{
+    select(n);
+    const {space,w}=xRange(d);
+    resizeDay(d,w>=space-1||widths.has(n)?null:'full');
+  };
+  d.append(stamp);
+  const r=entries.get(n)||fresh();d.record=r;
+  for(const [key,name] of fields){
+    const a=el('textarea',key);
+    a.value=r[key];a.spellcheck=false;a.autocomplete='off';
+    a.disabled=!valid||unread.has(n);
+    a.setAttribute('aria-label',date+' '+name);
+    a.dataset.row=key;
+    a.onfocus=()=>{select(n);selectRow(key,d.parentNode);reveal(d)};
+    a.onpointerdown=()=>{select(n);selectRow(key,d.parentNode)};
+    a.oninput=()=>{
+      select(n);r[key]=a.value;persist(n,r);
+      if(hasContent(r))extendAfter(d);
+    };
+    d.append(a);
+  }
+  return d;
+}
+function newTrack(start,end){
+  const t=el('section','track');
+  const labels=el('div','labels');
+  const w=weekNumber(start);
+  labels.append(el('div','',folded?'第 '+w.week+' 周':'日期'));
+  if(folded)labels.firstElementChild.title=w.year+' 年第 '+w.week+' 周';
+  for(const [key,label] of fields){
+    const b=el('button',key,label);
+    b.dataset.row=key;
+    b.title='Alt + 滚轮调整行高，双击还原';
+    b.onclick=()=>selectRow(key,t);
+    b.ondblclick=()=>{selectRow(key,t);adjustRow(t,key,null)};
+    labels.append(b);
+  }
+  t.append(labels);
+  for(let n=start;n<=end;n++)t.append(newDay(n));
+  t.addEventListener('scroll',()=>onScroll(t),{passive:true});
+  return t;
+}
+function addDates(t,from,to,before=false){
+  if(from>to)return;
+  const m=metrics(t),frag=document.createDocumentFragment();
+  let shift=0;
+  for(let n=from;n<=to;n++){
+    const d=newDay(n);setWidth(d,m);shift+=parseFloat(d.style.width);frag.append(d);
+  }
+  if(before){
+    t.insertBefore(frag,t.children[1]);t.scrollLeft+=shift;
+  }else t.append(frag);
+}
+function addWeek(start,before=false){
+  const t=newTrack(start,start+6);
+  const h=book.scrollHeight;
+  if(before)book.prepend(t);else book.append(t);
+  layout(t);
+  if(before)book.scrollTop+=book.scrollHeight-h;
+  return t;
+}
+function extendAfter(d){
+  const n=dayNumber(d);
+  if(n>=lastDay)return;
+  hi=Math.max(hi,n+1);
+  const t=d.parentNode;
+  if(n!==endOf(t))return;
+  if(folded){
+    if(t===book.lastElementChild)addWeek(n+1);
+  }else{
+    addDates(t,n+1,n+1);
+    const {space,w}=xRange(d),next=t.lastElementChild;
+    if(w+next.offsetWidth<=space+1)reveal(next);
+  }
+}
+function toolbar(){
+  $('period').textContent=monthLabel(anchor);
+  $('mode').textContent=folded?'展开时间轴':'按周折叠';
+  $('fold').setAttribute('aria-pressed',String(folded));
+  $('prev').title=folded?'上一周':'前一天';$('next').title=folded?'下一周':'后一天';
+  for(const k of ['prev','next'])$(k).setAttribute('aria-label',$(k).title);
+}
+function render(day,mark=true){
+  if(!Number.isFinite(day))return;
+  drawing=true;clearTimeout(scrollTimer);
+  anchor=clamp(day,firstDay,lastDay);selected=mark?anchor:null;
+  book.classList.toggle('weeks',folded);
+  book.replaceChildren();book.scrollTop=0;
+  if(folded){
+    const w=monday(anchor);
+    let start=Math.max(monday(lo),w-21),end=Math.min(monday(hi),w+21);
+    start=Math.min(w,start);end=Math.max(end,w);
+    if(start===end){if(w+7<=lastDay)end+=7;else start-=7}
+    lo=Math.max(firstDay,Math.min(lo,start));hi=Math.min(lastDay,Math.max(hi,end+6));
+    for(let n=start;n<=end;n+=7)book.append(newTrack(n,n+6));
+    applyHeights();
+    for(const t of book.children)layout(t);
+    const d=dayNode(anchor);
+    const y=d.parentNode.getBoundingClientRect().top-book.getBoundingClientRect().top;
+    book.scrollTop=Math.max(0,y);reveal(d,true);
+  }else{
+    const t=newTrack(anchor,anchor);book.append(t);applyHeights(t);
+    const m=metrics(t);
+    const start=clamp(anchor-Math.floor(m.cols/2),firstDay,lastDay-m.cols+1);
+    lo=Math.min(lo,start);hi=Math.max(hi,start+m.cols-1);
+    layout(t);
+    addDates(t,Math.max(lo,start-12),anchor-1,true);
+    addDates(t,anchor+1,Math.min(hi,start+m.cols+11));
+    reveal(dayNode(anchor),true);
+  }
+  rowTrack=dayNode(anchor).parentNode;
+  toolbar();drawing=false;
+}
+function onScroll(t){
+  if(drawing||!t.isConnected)return;
+  if(!folded){
+    const end=endOf(t),start=startOf(t);
+    if(t.scrollLeft<60&&start>lo)addDates(t,Math.max(lo,start-12),start-1,true);
+    if(t.scrollWidth-t.scrollLeft-t.clientWidth<60&&end<hi)addDates(t,end+1,Math.min(hi,end+12));
+  }
+  updatePosition();
+}
+function updatePosition(){
+  clearTimeout(scrollTimer);
+  scrollTimer=setTimeout(()=>{
+    const r=book.getBoundingClientRect();
+    const d=dayNode(selected??anchor);
+    if(d){
+      const {x,space,w}=xRange(d),box=d.getBoundingClientRect();
+      if(box.top<r.bottom-30&&box.bottom>r.top+30&&x+w>1&&x<space-1)return;
+    }
+    let best=null,dist=Infinity;
+    for(const t of book.children){
+      const edges=t.getBoundingClientRect();
+      if(edges.bottom<=r.top+30||edges.top>=r.bottom-30)continue;
+      const {space,rail}=metrics(t);
+      const center=edges.left+rail+space/2;
+      for(const c of t.querySelectorAll('.day')){
+        const b=c.getBoundingClientRect();
+        const delta=Math.abs((b.left+b.right)/2-center);
+        if(delta<dist){dist=delta;best=c}
+      }
+      if(best)break;
+    }
+    if(!best)return;
+    if(selected!=null)select(dayNumber(best));
+    else{anchor=dayNumber(best);$('period').textContent=monthLabel(anchor)}
+  },90);
+}
+book.addEventListener('scroll',()=>{
+  if(!folded||drawing||!book.children.length)return;
+  const start=startOf(book.firstElementChild),end=endOf(book.lastElementChild);
+  if(book.scrollTop<3&&start>monday(lo))addWeek(start-7,true);
+  if(book.scrollHeight-book.clientHeight-book.scrollTop<3&&end<hi)addWeek(end+1);
+  updatePosition();
+},{passive:true});
+$('today').onclick=()=>render(now);
+$('prev').onclick=()=>render(anchor-(folded?7:1));
+$('next').onclick=()=>render(anchor+(folded?7:1));
+$('fold').onclick=()=>{
+  folded=!folded;
+  try{localStorage.setItem(viewKey,folded?'week':'line')}catch{}
+  render(anchor,selected!=null);
+};
+let prevWidth=0,prevHeight=0;
+new ResizeObserver(()=>{
+  if(prevWidth===book.clientWidth&&prevHeight===book.clientHeight)return;
+  prevWidth=book.clientWidth;prevHeight=book.clientHeight;
+  cancelAnimationFrame(reflow);
+  reflow=requestAnimationFrame(()=>{
+    applyHeights();
+    for(const t of book.children)layout(t);
+    const t=book.firstElementChild;
+    if(!folded&&t){
+      const missing=metrics(t).cols-(endOf(t)-startOf(t)+1);
+      if(missing>0){
+        const stop=Math.min(lastDay,endOf(t)+missing);
+        addDates(t,endOf(t)+1,stop);hi=Math.max(hi,stop);
+      }
+    }
+    reveal(dayNode(selected??anchor),true);
+  });
+}).observe(book);
+
+function closePop(){
+  $('calendar').hidden=true;$('menu').hidden=true;
+  $('month').setAttribute('aria-expanded','false');$('more').setAttribute('aria-expanded','false');
+}
+function togglePop(name,owner){
+  const open=$(name).hidden;
+  closePop();if(open){$(name).hidden=false;$(owner).setAttribute('aria-expanded','true')}
+}
+document.addEventListener('pointerdown',e=>{
+  if(!e.target.closest('.popup,#more,#month'))closePop();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.isComposing)closePop()});
+$('more').onclick=()=>togglePop('menu','more');
+let page;
+function calendar(){
+  const d=dateOf(page),start=dayOf(d.getUTCFullYear(),d.getUTCMonth(),1);
+  $('caption').textContent=monthLabel(page);
+  $('pm').disabled=start<=firstDay;
+  $('nm').disabled=start+31>lastDay;
+  const cal=$('dates');cal.replaceChildren(...names.map(s=>el('span','',s)));
+  for(let n=monday(start);n<monday(start)+42;n++){
+    const b=el('button','',dateOf(n).getUTCDate());
+    b.disabled=n<firstDay||n>lastDay;
+    b.classList.toggle('outside',dateOf(n).getUTCMonth()!==d.getUTCMonth());
+    b.classList.toggle('has',entries.has(n));b.classList.toggle('current',n===anchor);
+    b.title=iso(n)+(entries.has(n)?' · 有记录':'');
+    b.setAttribute('aria-label',b.title);
+    b.onclick=()=>{closePop();render(n)};
+    cal.append(b);
+  }
+}
+$('month').onclick=()=>{
+  page=anchor;$('jumpDate').value=iso(anchor);calendar();togglePop('calendar','month');
+};
+function turnMonth(step){
+  const d=dateOf(page);page=dayOf(d.getUTCFullYear(),d.getUTCMonth()+step,1);calendar();
+}
+$('pm').onclick=()=>turnMonth(-1);$('nm').onclick=()=>turnMonth(1);
+$('jump').onsubmit=e=>{
+  e.preventDefault();
+  const n=fromISO($('jumpDate').value);
+  if(Number.isFinite(n)){closePop();render(n)}
+};
+const sorted=()=>[...entries].sort(([a],[b])=>a-b);
+function download(text,type,name){
+  closePop();
+  const url=URL.createObjectURL(new Blob([text],{type}));
+  const a=el('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+function backup(){
+  const days=Object.fromEntries(sorted().map(([n,r])=>[iso(n),r]));
+  return JSON.stringify({format:'dayfold-v2',created:new Date().toISOString(),days},null,2);
+}
+$('backup').onclick=()=>download(backup(),'application/json','日折备份_'+iso(now)+'.json');
+$('csv').onclick=()=>{
+  const rows=[['日期','星期','目标','执行','详细清单']];
+  for(const [n,r] of sorted())rows.push([iso(n),names[weekday(n)],r.goal,r.run,r.detail]);
+  const quote=s=>'"'+s.replace(/^(?=\s*[=+\-@])/,"'").replace(/"/g,'""')+'"';
+  download('\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\r\n'),'text/csv;charset=utf-8','时间记录_'+iso(now)+'.csv');
+};
+$('restore').onclick=()=>{closePop();$('file').click()};
+$('file').onchange=async()=>{
+  const file=$('file').files[0];$('file').value='';if(!file)return;
+  let data;
+  try{data=parseBackup(await file.text())}catch{return alert('请选择从日折导出的完整 JSON 备份。已有记录未改变。')}
+  if(!data.size)return alert('该备份中没有记录。');
+  const overlap=[...data.keys()].filter(n=>entries.has(n)).length;
+  if(!confirm('导入 '+data.size+' 天记录？'+(overlap?'将覆盖 '+overlap+' 个日期的现有内容。':'')+'其他日期不受影响。'))return;
+  let recent=firstDay;
+  for(const [n,r] of data){persist(n,r);recent=Math.max(recent,n)}
+  dataBounds();render(recent);
+};
+function midnight(){
+  const n=localToday();if(n===now||book.contains(document.activeElement))return;
+  const follow=anchor===now;now=n;render(follow?n:anchor,selected!=null);
+}
+setInterval(midnight,30000);
+window.addEventListener('focus',midnight);
+window.addEventListener('storage',e=>{
+  if(!e.key?.startsWith(prefix))return;
+  const n=fromISO(e.key.slice(prefix.length));if(!Number.isFinite(n))return;
+  try{
+    const r=e.newValue?readDay(JSON.parse(e.newValue)):fresh();
+    const d=dayNode(n);
+    if(d?.contains(document.activeElement)){
+      $('notice').textContent='这一天也在其他窗口编辑，请检查记录。';$('notice').hidden=false;return;
+    }
+    if(hasContent(r))entries.set(n,r);else entries.delete(n);
+    if(d){const next=newDay(n);setWidth(next,metrics(d.parentNode));d.replaceWith(next)}
+    dataBounds();
+  }catch{unread.add(n);updateNotice()}
+});
+
+
+// Local saves remain synchronous. Only cloud transactions are serialized.
+const baseKey='dayfold:youdao:WEBe1a18cfde6071e9ce2f0bfa06c6aa4b4:base';
+const savedBefore=baseKey+':previous', pendingKey=baseKey+':pending';
+let connected=false,cloudBusy=false,cloudApplying=false,cloudDirty=false;
+let timer,again=false,retryMs=20000,review=null,lastCheck=0,ready=false;
+let declinedRecovery=null;
+const panel=$('cloudPanel');
+const localDays=()=>Object.fromEntries(sorted().map(([n,r])=>[iso(n),{goal:r.goal,run:r.run,detail:r.detail}]));
+function failure(code,message){return Object.assign(new Error(message),{code})}
+async function request(op,args={}){
+  let result;
+  try{
+    const r=await fetch('/api',{method:'POST',cache:'no-store',credentials:'omit',redirect:'error',
+      headers:{'Content-Type':'application/json','X-Dayfold':'__DAYFOLD_TOKEN__'},
+      body:JSON.stringify({op,...args}),signal:AbortSignal.timeout(145000)});
+    if(!r.ok)throw Error();
+    result=await r.json();
+  }catch{throw failure('local','本机同步服务未响应。请重新双击打开日折，之后会自动重试。')}
+  if(!result.ok)throw failure(result.code,result.message||'同步未完成，已保留本机记录。');
+  return result;
+}
+function showStatus(label,desc,kind=''){
+  $('cloudBtn').dataset.state=kind;
+  $('cloudText').textContent=label;$('cloudBtn').title=desc;
+  $('cloudBtn').setAttribute('aria-label',label);
+  $('cloudDesc').textContent=desc;$('cloudDesc').className=kind==='problem'?'error':'';
+}
+function controls(){
+  $('authorization').hidden=connected;
+  $('disconnect').hidden=!connected;
+  $('cancelSetup').textContent=connected?'关闭':'暂时离线';
+  $('syncNow').disabled=cloudBusy;
+  $('secret').disabled=cloudBusy;$('disconnect').disabled=cloudBusy;
+  $('syncNow').textContent=cloudBusy?'同步中…':review?'确认选择':connected?'立即同步':'连接并同步';
+  $('conflictBox').hidden=!review;
+}
+function openCloud(){
+  closePop();controls();
+  if(!panel.open)panel.showModal();
+  if(!connected&&!cloudBusy)$('secret').focus();
+}
+$('cloudBtn').onclick=openCloud;
+$('hideCloud').onclick=$('cancelSetup').onclick=()=>panel.close();
+panel.onclose=()=>{$('secret').value=''};
+function schedule(ms=1800){
+  clearTimeout(timer);if(!ready||!connected||review)return;
+  timer=setTimeout(()=>sync(),ms);
+}
+function changedLocally(){
+  cloudDirty=true;
+  try{localStorage.setItem(pendingKey,'1')}catch{}
+  if(review){
+    review=null;controls();
+    if(panel.open)panel.close();
+  }
+  if(!connected)return;
+  if(!cloudBusy)showStatus('待同步','记录已在本机修改，停止输入后自动同步。');
+  schedule();
+}
+function decodeCloud(raw){
+  const x=DayMerge.decode(raw);
+  if(x===null)throw failure('format','云端正文为空，为避免覆盖现有记录，已暂停写入。');
+  for(const date of Object.keys(x))if(!Number.isFinite(fromISO(date)))throw failure('format','云端包含超出可用范围的日期。');
+  return x;
+}
+function previous(){
+  const x=localStorage.getItem(baseKey);
+  return x===null?null:decodeCloud(x);
+}
+function checkRecovered(source,remote,local,base){
+  if(!source.raw)return;
+  // Decode a second interpretation, keeping each stray backslash literally,
+  // to locate the affected cells without touching unrelated stars or escapes.
+  const literal=decodeCloud(source.raw.replace(/\\(.)/gs,(pair,c)=>c==='*'?'\\\\*':pair));
+  const unknown=[];
+  for(const [day,row] of Object.entries(remote)){
+    for(const [k,label] of fields){
+      if(row[k]===literal[day][k])continue;
+      if(row[k]!==local[day]?.[k]&&row[k]!==base?.[day]?.[k])unknown.push(day+' · '+label);
+    }
+  }
+  if(unknown.length){
+    const label=unknown.slice(0,3).join('、')+(unknown.length>3?' 等 '+unknown.length+' 栏':'');
+    if(declinedRecovery===source.raw||!confirm('有道返回的星号带有 Markdown 转义符，本机没有一致的副本可供核对。\n'+label+
+                '\n是否将这些栏里的「\\*」还原为「*」后继续同步？取消可保留两边原状。')){
+      declinedRecovery=source.raw;
+      throw failure('format','星号还原尚未确认，已暂停同步。本机与云端均未覆盖。点「立即同步」可再次确认。');
+    }
+  }
+  declinedRecovery=null;
+}
+function checkStorage(){
+  if(!storeOK||failed.size||unread.size)throw failure('disk','有本机记录未能读写。请先导出备份，暂不更新云端。');
+}
+function withLock(job){
+  return navigator.locks?.request ? navigator.locks.request('dayfold-youdao',job) : job();
+}
+function assertFreshTab(days){
+  const actual={};
+  for(let i=0;i<localStorage.length;i++){
+    const key=localStorage.key(i);
+    if(!key?.startsWith(prefix))continue;
+    const date=key.slice(prefix.length);if(!Number.isFinite(fromISO(date)))continue;
+    const row=readDay(JSON.parse(localStorage.getItem(key)));if(hasContent(row))actual[date]=row;
+  }
+  if(!DayMerge.same(days,actual))throw failure('tab','另一个窗口也在编辑。请先导出备份并重新打开，避免覆盖。');
+}
+function useCloud(start,confirmed){
+  // Edits made after a request began always remain pending for the next pass.
+  const current=localDays();
+  assertFreshTab(current);
+  const combined=DayMerge.merge(start,current,confirmed).days;
+  const updates=new Set([...Object.keys(current),...Object.keys(combined)]);
+  if(!DayMerge.same(current,combined)){
+    localStorage.setItem(savedBefore,DayMerge.encode(current));
+    cloudApplying=true;
+    try{
+      for(const key of updates){
+        const old=current[key]||fresh(),next=combined[key]||fresh();
+        if(fields.every(([k])=>old[k]===next[k]))continue;
+        const n=fromISO(key),node=dayNode(n);
+        const row=node?.record??entries.get(n)??fresh();
+        for(const [i,[k]] of fields.entries()){
+          if(row[k]===next[k])continue;
+          row[k]=next[k];
+          if(!node)continue;
+          const area=node.children[i+1],a=area.selectionStart,b=area.selectionEnd;
+          area.value=next[k];
+          if(document.activeElement===area)area.setSelectionRange(a,b);
+        }
+        persist(n,row);
+      }
+      dataBounds();checkStorage();
+      if(!book.contains(document.activeElement))render(anchor,selected!=null);
+    }finally{cloudApplying=false}
+  }
+  localStorage.setItem(baseKey,DayMerge.encode(confirmed));
+  cloudDirty=!DayMerge.same(localDays(),confirmed);
+  if(!cloudDirty)localStorage.removeItem(pendingKey);
+  else{localStorage.setItem(pendingKey,'1');again=true}
+}
+function showConflict(){
+  const c=review.conflicts[review.i],box=$('conflictBox');
+  const label=fields.find(([key])=>key===c.field)[1];
+  box.replaceChildren(el('strong','',c.date+' · '+label+'  ('+(review.i+1)+'/'+review.conflicts.length+')'));
+  for(const [key,name] of [['local','保留本机'],['remote','保留有道'],['both','两份都保留']]){
+    if(key==='both'&&(!c.local||!c.remote))continue;
+    const l=el('label'),input=el('input');
+    input.name='version';input.type='radio';input.value=key;
+    l.append(input,el('span','',name));box.append(l);
+    if(key!=='both')box.append(el('pre','',c[key]||'（已清空）'));
+  }
+  showStatus('需要合并','同一格在两处被改过。确认前不会覆盖两边的记录。','problem');
+  controls();
+}
+function choose(){
+  const choice=$('conflictBox').querySelector('input:checked');
+  if(!choice)return showStatus('需要合并','请选择要保留的内容。','problem');
+  const r=review,c=r.conflicts[r.i];
+  const value=choice.value==='both'?c.local+'\n'+c.remote:c[choice.value];
+  const row=r.days[c.date]??=fresh();
+  row[c.field]=value;if(!hasContent(row))delete r.days[c.date];
+  if(++r.i<r.conflicts.length)return showConflict();
+  review=null;controls();sync('',r);
+}
+async function transaction(key,resolved){
+  checkStorage();
+  const result=await request(key?'connect':'read',key?{key}:{});
+  const remote=decodeCloud(result.text);
+  connected=true;
+  const start=localDays(),base=previous();
+  assertFreshTab(start);
+  checkRecovered(result,remote,start,base);
+  const useChoice=resolved&&DayMerge.same(resolved.start,start)&&
+    DayMerge.same(resolved.remote,remote)&&DayMerge.same(resolved.base,base);
+  const merged=useChoice?{days:resolved.days,conflicts:[]}:DayMerge.merge(base,start,remote);
+  if(merged.conflicts.length){
+    review={...merged,start,base,remote,i:0};
+    showConflict();if(!book.contains(document.activeElement))openCloud();
+    return;
+  }
+  let confirmed=remote;
+  if(!DayMerge.same(merged.days,remote)){
+    showStatus('保存中','正在更新有道笔记，写入后将再次读取核对。');
+    const text=DayMerge.encode(merged.days);
+    const reply=await request('write',{text,expected:result.raw??result.text});
+    confirmed=decodeCloud(reply.text);
+    if(!DayMerge.same(confirmed,merged.days))throw failure('verify','云端回读和本次提交不一致。已保留本机记录，稍后重新比对。');
+  }
+  useCloud(start,confirmed);
+  retryMs=20000;lastCheck=Date.now();
+  const when=new Date().toLocaleTimeString('zh-CN',{hour12:false});
+  showStatus(cloudDirty?'待同步':'已同步',cloudDirty?'还有新修改，正在等待下一次同步。':when+' 已核对有道云笔记，共 '+Object.keys(confirmed).length+' 天记录。');
+}
+async function sync(key='',resolved=null){
+  if(cloudBusy){again=true;return}
+  if(review||(!connected&&!key))return;
+  clearTimeout(timer);cloudBusy=true;again=false;controls();
+  showStatus('同步中','正在读取并比对有道云笔记。');
+  try{
+    await withLock(()=>transaction(key,resolved));
+  }catch(e){
+    if(e.code==='auth'){connected=false;again=false}
+    const transient=['network','ratelimit','changed','verify','local'].includes(e.code);
+    const msg=e.name==='QuotaExceededError'?'浏览器本机空间不足。请立即导出备份。':e.message||'本次同步失败，已保留本地记录。';
+    showStatus(e.code==='auth'?'重新连接':transient?'等待重试':'同步暂停',msg,'problem');
+    if(connected&&transient){schedule(e.code==='changed'?1700:retryMs);retryMs=Math.min(retryMs*2,240000)}
+  }finally{
+    cloudBusy=false;controls();
+    if(again&&connected&&!review)schedule(1400);
+  }
+}
+$('syncNow').onclick=()=>{
+  declinedRecovery=null;
+  if(review)return choose();
+  const key=$('secret').value.trim();$('secret').value='';
+  if(!connected&&!key){$('secret').focus();return showStatus('连接有道','请先粘贴 API Key。','problem')}
+  sync(connected?'':key);
+};
+$('secret').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('syncNow').click()}};
+$('disconnect').onclick=async()=>{
+  if(cloudBusy||!confirm('断开连接并清除本机保存的密钥？本机和有道中的记录都会保留。'))return;
+  clearTimeout(timer);
+  try{
+    await request('logout');connected=false;review=null;controls();
+    showStatus('连接有道','已断开连接。重新连接时会先比对两边的记录。');
+  }catch(e){showStatus('请重试',e.message,'problem')}
+};
+function resume(){
+  if(connected&&!review&&!cloudBusy&&(cloudDirty||Date.now()-lastCheck>60000))schedule(480);
+}
+window.addEventListener('online',resume);
+window.addEventListener('focus',resume);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(connected&&cloudDirty&&!cloudBusy&&!review)sync()}else resume();
+});
+book.addEventListener('focusout',()=>{if(cloudDirty&&connected&&!cloudBusy)schedule(650)});
+window.addEventListener('beforeunload',e=>{
+  if(connected&&(cloudBusy||cloudDirty||review)){e.preventDefault();e.returnValue=''}
+});
+setInterval(async()=>{
+  try{
+    const r=await request('ping');
+    if(connected&&!r.connected&&!cloudBusy){connected=false;showStatus('连接有道','本机授权已断开。');controls()}
+  }catch(e){showStatus('服务未连接',e.message,'problem')}
+},30000);
+async function startCloud(){
+  try{
+    connected=(await request('status')).connected;ready=true;
+    cloudDirty=!!localStorage.getItem(pendingKey);
+    controls();
+    if(connected)await sync();
+    else{
+      showStatus('连接有道','首次连接会先读取专用笔记。旧版数据可通过右上角「…」导入 JSON 备份。');
+      if(!localStorage.getItem('dayfold:welcome')){localStorage.setItem('dayfold:welcome','1');openCloud()}
+    }
+  }catch(e){ready=true;showStatus('服务未连接',e.message,'problem')}
+}
+load();dataBounds();render(now,false);startCloud();
+
+</script>
+</body>
+</html>
