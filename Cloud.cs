@@ -51,24 +51,29 @@ static class Cloud
         }
     }
     // Textarea offsets and string.Length both count UTF-16 code units.
+    static bool ValidRanges(string text,object value){
+        if(String.IsNullOrEmpty(text))return false;
+        // Cloud notes use a JSON string so the brackets can be Unicode
+        // escapes. Local backups and older notes use actual arrays.
+        string encoded=value as string;
+        object[] ranges=(encoded==null?value:JSON().DeserializeObject(encoded)) as object[];
+        if(ranges==null||ranges.Length==0)return false;
+        int previousEnd=0;
+        foreach(object item in ranges){
+            object[] range=item as object[];
+            if(range==null||range.Length!=3||!(range[0] is int)||!(range[1] is int)||!(range[2] is int))return false;
+            int start=(int)range[0],end=(int)range[1],style=(int)range[2];
+            if(start<previousEnd||end<=start||end>text.Length)return false;
+            if(!(style>=1&&style<=6||style>=11&&style<=16))return false;
+            previousEnd=end;
+        }
+        return true;
+    }
     static bool ValidMarks(Map row, Map marks){
         if(marks==null||marks.Count==0)return false;
         foreach(var field in marks){
             if(field.Key!="goal"&&field.Key!="run"&&field.Key!="detail")return false;
-            // New notes store each list as a JSON string so its square brackets
-            // can be written as Unicode escapes. Old notes used actual arrays.
-            string encoded=field.Value as string;
-            object[] ranges=(encoded==null?field.Value:JSON().DeserializeObject(encoded)) as object[];
-            if(ranges==null||ranges.Length==0)return false;
-            int length=Value(row,field.Key).Length,previousEnd=0;
-            foreach(object item in ranges){
-                object[] range=item as object[];
-                if(range==null||range.Length!=3||!(range[0] is int)||!(range[1] is int)||!(range[2] is int))return false;
-                int start=(int)range[0],end=(int)range[1],style=(int)range[2];
-                if(start<previousEnd||end<=start||end>length)return false;
-                if(!(style>=1&&style<=6||style>=11&&style<=16))return false;
-                previousEnd=end;
-            }
+            if(!ValidRanges(Value(row,field.Key),field.Value))return false;
         }
         return true;
     }
@@ -79,6 +84,10 @@ static class Cloud
             if(Value(doc,"format")!="dayfold-v2"||!doc.ContainsKey("days"))return false;
             foreach(string key in doc.Keys){
                 if(key=="format"||key=="days")continue;
+                if(key=="tipMarks"){
+                    if(!ValidRanges(Value(doc,"tip"),doc[key]))return false;
+                    continue;
+                }
                 if((key!="created"&&key!="tip")||Value(doc,key)==null)return false;
             }
             Map days=doc["days"] as Map;

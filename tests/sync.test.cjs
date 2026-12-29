@@ -77,6 +77,36 @@ assert.equal(conflict[0].remote.text,'其他内容');
 assert.equal(DayMerge.merge(withTip, data, {days,tip:'修改'}).conflicts.length,1);
 console.log('PASS: shared tip, JSON backups, Markdown escaping, independent edits, conflicts and deletion');
 
+// Changing only the color of a tip must count as a real edit, just like
+// changing only the color of a diary field. Ranges use UTF-16 offsets.
+const coloredTip={...withTip,tipMarks:[[0,4,2],[5,7,15]]};
+const coloredWire=DayMerge.encode(coloredTip,true);
+const coloredLocal=DayMerge.encode(coloredTip);
+assert(!Object.hasOwn(JSON.parse(tipWire),'tipMarks'));
+assert(!/[\[\]*<>]/.test(coloredWire));
+assert.equal(typeof JSON.parse(coloredWire).tipMarks,'string');
+assert.deepEqual(JSON.parse(coloredLocal).tipMarks,coloredTip.tipMarks);
+assert.equal(JSON.stringify(context.parseBackup(coloredWire).tipMarks),JSON.stringify(coloredTip.tipMarks));
+assert(!DayMerge.same(withTip,coloredTip));
+assert(DayMerge.same(coloredTip,DayMerge.merge(withTip,withTip,coloredTip)));
+assert(DayMerge.same(withTip,DayMerge.merge(coloredTip,withTip,coloredTip)));
+const otherColor={...withTip,tipMarks:[[0,4,3]]};
+const colorConflict=DayMerge.merge(withTip,coloredTip,otherColor).conflicts;
+assert.equal(colorConflict.length,1);
+assert.equal(colorConflict[0].field,'tip');
+assert.equal(colorConflict[0].remote.marks[0][2],3);
+assert.equal(colorConflict[0].local.marks[1][2],15);
+const invalidTips=[
+  {tipMarks:[[0,1,1]]},{tip:'',tipMarks:[[0,1,1]]},{tip,tipMarks:null},
+  {tip,tipMarks:'[]'},{tip,tipMarks:'[[0,1,7]]'},{tip,tipMarks:[[0,3,2],[1,4,5]]},
+  {tip,tipMarks:[[0,tip.length+1,3]]}
+].map(note=>JSON.stringify({format:'dayfold-v2',days,...note}));
+for(const raw of invalidTips){
+  assert.throws(()=>DayMerge.decode(raw));
+  assert.throws(()=>context.parseBackup(raw));
+}
+console.log('PASS: colored tip wire format, backups, color-only conflicts, removal and validation');
+
 // Existing Markdown notes may escape only the opening brackets.
 const original = JSON.stringify({format: 'dayfold-v2', days});
 const escaped = original.replace('[[26', '\\[\\[26');
@@ -110,7 +140,8 @@ badMarks.days['2026-01-01'].marks.detail='[[26,48,19]]';
 const bad = [escaped.replace('48,11', '99,11'), escaped.replace('goal', 'unknown'),
   JSON.stringify(badMarks), escaped + 'extra', original.replace('任务 *','任务 \\q')];
 const validNotes = [wire, local, original, escaped, both, tipWire, safeNote, oldNote, damaged];
-const notes = [...validNotes, ...bad];
+validNotes.push(coloredLocal,coloredWire);
+const notes = [...validNotes, ...bad,...invalidTips];
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'todolist-sync-'));
 const exe = path.join(tmp, 'SyncReader.exe');
 const sessionExe = path.join(tmp, 'SyncSession.exe');
@@ -126,7 +157,8 @@ try {
   assert.equal(results.length, notes.length);
   for (const [i, result] of results.entries()) {
     assert.equal(result.ok, i < validNotes.length, 'Cloud validation case ' + i);
-    const expected=[safeNote,oldNote,damaged].includes(notes[i])?special:notes[i]===tipWire?withTip:data;
+    const expected=[coloredLocal,coloredWire].includes(notes[i])?coloredTip:
+      [safeNote,oldNote,damaged].includes(notes[i])?special:notes[i]===tipWire?withTip:data;
     if (result.ok) assert(DayMerge.same(expected,DayMerge.decode(result.text)));
     if (notes[i]===damaged) assert.equal(result.text,oldNote);
     if (i === 3 || i === 4) assert.equal(result.text, original);

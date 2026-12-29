@@ -55,30 +55,30 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 .editor textarea:disabled{background:#fff3e7}
 .weeks .editor{--pad:6px 10px}
 /* Native input, caret and selection stay on top. Only marked cells need a text mirror. */
-.editor textarea,.ink{position:absolute;inset:0;display:block;width:100%;height:100%;border:0;border-radius:0;margin:0;padding:var(--pad);font:inherit;line-height:1.7;white-space:pre-wrap;overflow-wrap:break-word;tab-size:4;color:#202d2a;background:transparent}
-.editor textarea{resize:none;outline:none;caret-color:var(--green);overflow:auto;scrollbar-width:thin;scrollbar-color:#cad6d1 transparent}
+.editor textarea,.tipEditor textarea,.ink{position:absolute;inset:0;display:block;width:100%;height:100%;border:0;border-radius:0;margin:0;padding:var(--pad);font:inherit;line-height:var(--rule,1.7);white-space:pre-wrap;overflow-wrap:break-word;tab-size:4;color:#202d2a;background:transparent}
+.editor textarea,.tipEditor textarea{resize:none;outline:none;caret-color:var(--green);overflow:auto;scrollbar-width:thin;scrollbar-color:#cad6d1 transparent}
 .ink{pointer-events:none;user-select:none;overflow:hidden}
 .ink+textarea{color:transparent}
 .ink+textarea::selection{color:transparent;background:#4089ee42}
 .tint{border-radius:3px}
 @media(forced-colors:active){.ink{display:none}.ink+textarea{color:CanvasText}}
-#formatTools,#colors,#colorMode,#swatches,.fontControl{display:flex;align-items:center;gap:2px}
+#formatTools,.colors,.colorMode,.swatches,.fontControl{display:flex;align-items:center;gap:2px}
 #formatTools{gap:6px 14px;flex-wrap:wrap;justify-content:center}
 .fontControl{padding:2px;border:1px solid var(--line);border-radius:7px;gap:0;background:#f8faf9}
 .fontControl button{min-height:28px;min-width:28px;padding:0 5px;font-size:1.05rem;color:#465954;border-radius:5px}
 .fontControl button:hover{background:#e1f0eb;color:var(--green)}
 .fontControl button:nth-child(2){font-size:.875rem;font-weight:600;font-variant-numeric:tabular-nums;min-width:48px;background:white;gap:4px;box-shadow:0 1px 3px #193d331c}
 .fontControl button span{font-size:.75rem;color:var(--muted);font-weight:400}
-#colors{position:relative;gap:9px}
-#colorMode{background:#eff3f2;border-radius:7px;padding:3px}
-#colors button{padding:0 8px;min-height:28px;color:#566761;font-size:.84375rem}
-#colorMode [aria-pressed=true]{color:#08644f;background:white;box-shadow:0 1px 3px #193d3321;font-weight:600}
-#swatches button{width:30px;height:32px;padding:0}
-#swatches button::before{content:"";height:20px;width:20px;background:var(--color);border:1px solid #172a251f;border-radius:6px}
-#swatches button:hover::before{outline:1px solid #516c64;outline-offset:2px}
-#colors #clearMark{gap:4px;padding:0 5px}
-#clearMark svg{width:16px}
-#colorHint{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);padding:6px 12px;background:#213c36;color:white;white-space:nowrap;font-size:.875rem;border-radius:6px;pointer-events:none}
+.colors{position:relative;gap:9px}
+.colorMode{background:#eff3f2;border-radius:7px;padding:3px}
+.colors button{padding:0 8px;min-height:28px;color:#566761;font-size:.84375rem}
+.colorMode [aria-pressed=true]{color:#08644f;background:white;box-shadow:0 1px 3px #193d3321;font-weight:600}
+.swatches button{width:30px;height:32px;padding:0}
+.swatches button::before{content:"";height:20px;width:20px;background:var(--color);border:1px solid #172a251f;border-radius:6px}
+.swatches button:hover::before{outline:1px solid #516c64;outline-offset:2px}
+.colors .clearMark{gap:4px;padding:0 5px}
+.clearMark svg{width:16px}
+.colorHint{position:absolute;z-index:1;top:calc(100% + 6px);left:50%;transform:translateX(-50%);padding:6px 12px;background:#213c36;color:white;white-space:nowrap;font-size:.875rem;border-radius:6px;pointer-events:none}
 @media(max-width:1170px){
  header{flex-wrap:wrap}
  body header{height:auto;padding:7px 0}
@@ -162,22 +162,27 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 #tipBtn:hover{background:#fff2cb}
 #tipBtn svg,#tipTitle svg{color:#a47216}
 #tipPanel{
-  width:min(540px,94vw);max-width:94vw;max-height:92dvh;padding:0;border-radius:14px;
+  width:var(--tip-width,540px);height:var(--tip-height,514px);max-width:94vw;max-height:92dvh;
+  min-width:min(320px,94vw);min-height:min(268px,92dvh);padding:0;border-radius:14px;container-type:inline-size;
   border:1px solid #e9dfc1;color:var(--ink);background:#fffdf4;
   box-shadow:0 16px 60px #202c2340
 }
+#tipPanel[open]{display:flex;flex-direction:column}
 #tipPanel::backdrop{background:#18292238}
 #tipHead,#tipFoot,#tipTitle{display:flex;align-items:center;gap:9px}
-#tipHead{padding:13px 14px 13px 22px;background:#fff4cb;border-bottom:1px solid #eee3c3}
-#tipTitle{font-size:1.0625rem;color:#55431c}
+#tipHead{order:-2;padding:13px 14px 13px 22px;background:#fff4cb;border-bottom:1px solid #eee3c3}
+#tipTitle{font-size:1.0625rem;color:#55431c;user-select:none;white-space:nowrap}
 #tipTitle svg{width:20px;height:20px}
 #tipHead .fontControl{margin-left:auto;background:#ffffff61;border-color:#e8daae}
 #tipClose{color:#745f34}
 #tipClose:hover{background:#78541212}
+#tipColors{order:-1;justify-content:center;padding:9px 0;border-bottom:1px solid #eee9d8}
+#tipColors .colorMode{background:#f4efdf}
+.tipEditor{
+  position:relative;flex:1;min-height:48px;margin:8px 22px 0;overflow:hidden;
+  font-size:var(--editor-size);--rule:1.875em;--pad:0
+}
 #tipText{
-  display:block;margin:14px 22px 0;width:calc(100% - 44px);height:min(330px,52dvh);
-  --rule:1.875em;
-  padding:0;border:none;outline:none;resize:none;font:inherit;font-size:var(--editor-size);line-height:var(--rule);tab-size:4;caret-color:var(--green);
   background:repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px),#eee9d8 calc(var(--rule) - 1px) var(--rule)) local;
   scrollbar-width:thin;scrollbar-color:#ded5b7 transparent
 }
@@ -187,6 +192,13 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 #tipCount{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
 #tipDone{margin-left:5px;background:var(--green);color:white;padding:0 17px;font-size:.875rem}
 #tipDone:hover{background:#08644f}
+@container (max-width:405px){
+ #tipColors{gap:4px}
+ #tipColors .colorMode button{padding:0 5px}
+ #tipSwatches button{width:25px}
+ #tipClearMark span{display:none}
+ .tipEditor{margin-inline:14px}
+}
 @media(max-width:560px){
  #tipBtn{font-size:.875rem;min-height:31px;padding:0 7px;margin-right:3px}
  #tipBtn svg{display:none}
@@ -219,14 +231,14 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
   </div>
   <div id="formatTools">
   <div id="fontControls" class="fontControl" role="group" aria-label="全局显示字号"></div>
-  <div id="colors" role="group" aria-label="选中文字后设置颜色">
-    <div id="colorMode">
+  <div id="colors" class="colors" role="group" aria-label="选中文字后设置颜色">
+    <div id="colorMode" class="colorMode">
       <button id="background" aria-pressed="true" title="给选中的文字加底色">高亮</button>
       <button id="foreground" aria-pressed="false" title="改变选中的文字颜色">字色</button>
     </div>
-    <div id="swatches"></div>
-    <button id="clearMark" aria-label="清除选中文字的颜色" title="清除选中文字的颜色"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 11-12a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3L11 21H8l-4-4a1 1 0 0 1 0-1Z M9 11l7 7 M11 21h10"/></svg><span>清除</span></button>
-    <div id="colorHint" role="status" hidden>请先在编辑框里选中文字</div>
+    <div id="swatches" class="swatches"></div>
+    <button id="clearMark" class="clearMark" aria-label="清除选中文字的颜色" title="清除选中文字的颜色"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 11-12a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3L11 21H8l-4-4a1 1 0 0 1 0-1Z M9 11l7 7 M11 21h10"/></svg><span>清除</span></button>
+    <div id="colorHint" class="colorHint" role="status" hidden>请先在编辑框里选中文字</div>
   </div>
   </div>
   <div class="nav">
@@ -247,11 +259,11 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 <input type="file" id="file" accept=".json,application/json" hidden>
 <dialog id="tipPanel" aria-labelledby="tipTitle">
   <div id="tipHead">
-    <strong id="tipTitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9l-7 7Z M14 21v-5a2 2 0 0 1 2-2h5 M7.5 8h9 M7.5 12H12"/></svg>全局便签</strong>
+    <strong id="tipTitle" title="Ctrl + 滚轮调宽，Alt + 滚轮调高，双击恢复默认尺寸"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9l-7 7Z M14 21v-5a2 2 0 0 1 2-2h5 M7.5 8h9 M7.5 12H12"/></svg>全局便签</strong>
     <div id="tipFontControls" class="fontControl" role="group" aria-label="全局显示字号"></div>
     <button id="tipClose" class="icon" title="关闭 (Esc)" aria-label="关闭便签"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
   </div>
-  <textarea id="tipText" aria-labelledby="tipTitle" placeholder="记下长期目标、常用信息或随时要看的提醒…" spellcheck="false" autofocus></textarea>
+  <div class="tipEditor"><textarea id="tipText" aria-labelledby="tipTitle" placeholder="记下长期目标、常用信息或随时要看的提醒…" spellcheck="false" autofocus></textarea></div>
   <div id="tipFoot">
     <span id="tipState" role="status"></span>
     <span id="tipCount"></span>
@@ -308,13 +320,36 @@ const palette=[
   ['黄','#ffe686','#906300'],['橙','#ffc799','#b34c08'],['红','#ffb9bf','#bf2542'],
   ['绿','#a3e7c3','#08734f'],['蓝','#afd9ff','#1b5fbe'],['紫','#d6c3ff','#7540bd']
 ];
-const marksOf=(r,k)=>r?.marks?.[k]??[];
+const marksOf=(r,k)=>(k==='tip'?r?.tipMarks:r?.marks?.[k])??[];
 function putMarks(row,key,runs){
+  if(key==='tip'){
+    if(runs.length)row.tipMarks=runs;else delete row.tipMarks;
+    return;
+  }
   if(runs.length)(row.marks??={})[key]=runs;
   else if(row.marks){
     delete row.marks[key];
     if(!Object.keys(row.marks).length)delete row.marks;
   }
+}
+function readRuns(text,raw){
+  const runs=typeof raw==='string'?JSON.parse(raw):raw;
+  if(!Array.isArray(runs)||!runs.length)throw Error('高亮列表无效');
+  let prev=0;
+  for(const run of runs){
+    if(!Array.isArray(run)||run.length!==3||!run.every(Number.isInteger))throw Error('高亮格式无效');
+    const [start,end,style]=run;
+    if(start<prev||end<=start||end>text.length||!(style>=1&&style<=6||style>=11&&style<=16))
+      throw Error('高亮范围或颜色无效');
+    prev=end;
+  }
+  return runs.map(run=>run.slice());
+}
+function readTip({tip='',tipMarks}){
+  if(typeof tip!=='string')throw Error('全局便签格式有误');
+  const note={tip};
+  if(tipMarks!==undefined)note.tipMarks=readRuns(tip,tipMarks);
+  return note;
 }
 function readMarks(row,marks){
   if(marks===undefined)return;
@@ -322,17 +357,7 @@ function readMarks(row,marks){
      Object.keys(marks).some(k=>!fields.some(([key])=>key===k)))throw Error('高亮栏目无效');
   for(const [k] of fields){
     if(!Object.hasOwn(marks,k))continue;
-    const runs=typeof marks[k]==='string'?JSON.parse(marks[k]):marks[k];
-    if(!Array.isArray(runs)||!runs.length)throw Error('高亮列表无效');
-    let prev=0;
-    for(const run of runs){
-      if(!Array.isArray(run)||run.length!==3||!run.every(Number.isInteger))throw Error('高亮格式无效');
-      const [start,end,style]=run;
-      if(start<prev||end<=start||end>row[k].length||!(style>=1&&style<=6||style>=11&&style<=16))
-        throw Error('高亮范围或颜色无效');
-      prev=end;
-    }
-    putMarks(row,k,runs.map(run=>run.slice()));
+    putMarks(row,k,readRuns(row[k],marks[k]));
   }
 }
 const cell=(r,k)=>({text:r?.[k]??'',marks:marksOf(r,k)});
@@ -355,7 +380,7 @@ function readDay(r) {
 function parseBackup(raw){
   const input=JSON.parse(raw);
   if(!input || !['dayfold-v1','dayfold-v2'].includes(input.format) || !input.days || Array.isArray(input.days) || typeof input.days!=='object') throw Error('备份格式有误');
-  if(Object.hasOwn(input,'tip')&&typeof input.tip!=='string')throw Error('便签格式有误');
+  const note=readTip(input);
   const result=new Map();
   for(const [key,r] of Object.entries(input.days)){
     const n=fromISO(key);
@@ -363,7 +388,7 @@ function parseBackup(raw){
     const entry=readDay(r);
     if(hasContent(entry)) result.set(n,entry);
   }
-  return {days:result,tip:input.tip};
+  return Object.hasOwn(input,'tip')?{days:result,...note}:{days:result};
 }
 
 // Shared by the diary and its synchronizer. No browser or storage dependencies.
@@ -418,9 +443,10 @@ function parseBackup(raw){
   }
 
   // One note is shared by all dates. Older documents have no tip field.
-  function snapshot({days,tip=''}) {
-    if(typeof tip!=='string')reject('全局便签格式有误');
-    return {days:validateDays(days),tip};
+  function snapshot(data) {
+    const days=validateDays(data.days);
+    try{return {days,...readTip(data)}}
+    catch{reject('全局便签内容或高亮格式有误')}
   }
 
   function decode(text) {
@@ -431,7 +457,7 @@ function parseBackup(raw){
     try { doc = JSON.parse(raw); }
     catch { reject('笔记正文不是完整的 todolist_tool JSON'); }
     if (!record(doc) || doc.format !== 'dayfold-v2' ||
-        Object.keys(doc).some(k => !['format', 'created', 'days', 'tip'].includes(k)) ||
+        Object.keys(doc).some(k => !['format', 'created', 'days', 'tip','tipMarks'].includes(k)) ||
         (own(doc, 'created') && typeof doc.created !== 'string')) {
       reject('笔记格式不受支持或存在其他内容');
     }
@@ -440,9 +466,10 @@ function parseBackup(raw){
   }
 
   function encode(data, forNote=false) {
-    const {days,tip}=snapshot(data);
+    const {days,tip,tipMarks}=snapshot(data);
     const doc = { format: 'dayfold-v2', created: new Date().toISOString(), days };
     if(tip!=='')doc.tip=tip;
+    if(tipMarks)doc.tipMarks=forNote?JSON.stringify(tipMarks):tipMarks;
     if(!forNote)return JSON.stringify(doc);
     // Keep arrays local. On the wire, the same escaping protects the brackets
     // of each serialized list as well as punctuation in the user's text.
@@ -452,7 +479,7 @@ function parseBackup(raw){
     // JSON.stringify produces compact field names. Only enter a text value
     // after its field name, leaving keys, dates and JSON syntax readable.
     // Match \" and \\ as pairs. Never rewrite the \ in \t, \n or \uXXXX.
-    const tokens=/"(?:goal|run|detail|tip)":"|\\["\\]|[\x21-\x2f\x3a-\x40\x5b\x5d-\x60\x7b-\x7e\u00a0\u2028\u2029]| {2,}/g;
+    const tokens=/"(?:goal|run|detail|tip|tipMarks)":"|\\["\\]|[\x21-\x2f\x3a-\x40\x5b\x5d-\x60\x7b-\x7e\u00a0\u2028\u2029]| {2,}/g;
     let inText=false;
     return JSON.stringify(doc).replace(tokens,part=>{
       if(part[0]==='"'){inText=part.length>1;return part}
@@ -493,7 +520,8 @@ function parseBackup(raw){
       conflicts.push({date,field,base:oldValue,local:left,remote:right});
       return left;
     }
-    const tip=combine(null,'tip',cell(prior,'tip'),cell(here,'tip'),cell(there,'tip')).text;
+    const merged={days,conflicts};
+    putCell(merged,'tip',combine(null,'tip',cell(prior,'tip'),cell(here,'tip'),cell(there,'tip')));
     for (const date of [...keys].sort()) {
       const row = {};
       for (const field of fields) {
@@ -502,7 +530,7 @@ function parseBackup(raw){
       }
       if (fields.some(k => row[k] !== '') || (here.days[date] && there.days[date])) days[date] = row;
     }
-    return { days, tip, conflicts };
+    return merged;
   }
 
   globalThis.DayMerge = Object.freeze({ decode, encode, merge, same, literalText });
@@ -549,8 +577,9 @@ function indentEdit(text,start,end,key,shift){
 
 const $=id=>document.getElementById(id);
 const book=$('book');
-const tipKey='dayfold:tip',tipPanel=$('tipPanel'),tipText=$('tipText');
-let tip='',tipSaved=true;
+const tipKey='dayfold:tip:v2',oldTipKey='dayfold:tip',tipSizeKey='dayfold:tip-size';
+const tipPanel=$('tipPanel'),tipText=$('tipText'),tipRecord={tip:''};
+let tipSaved=true,tipSizeSaved=true;
 const prefix='dayfold:2:', oldPrefix='dayfold:1:', viewKey='dayfold:view', widthKey='dayfold:widths';
 const heightKey='dayfold:row-scales', rowScales=new Map();
 const fontKey='dayfold:editor-size', defaultFont=16, minFont=10, maxFont=32;
@@ -565,9 +594,10 @@ const el=(tag,cls='',text='')=>{
 };
 function updateNotice(){
   const notice=$('notice');
-  notice.textContent=unread.size?'部分旧记录无法读取，对应日期已锁定。':
+  notice.textContent=tipText.disabled?'全局便签读取失败，已锁定便签并暂停同步。':
+    unread.size?'部分旧记录无法读取，对应日期已锁定。':
     (!storeOK||failed.size||!tipSaved)?'本机未能保存，请先从右上角导出备份。':
-    (!layoutSaved||!rowSaved||!fontSaved)?'部分尺寸设置仅在本次打开期间有效。':'';
+    (!layoutSaved||!rowSaved||!fontSaved||!tipSizeSaved)?'部分尺寸设置仅在本次打开期间有效。':'';
   notice.hidden=!notice.textContent;
 }
 // Display preference only. Keep the native editor and its highlight layer
@@ -600,13 +630,14 @@ function setFont(value,save=false){
     catch{fontSaved=false}
     updateNotice();
   }
-  for(const area of book.querySelectorAll('.ink + textarea'))alignInk(area);
+  for(const area of document.querySelectorAll('.ink + textarea'))alignInk(area);
 }
 // The first edit of a v1 day writes a v2 record. Original lists stay untouched.
 function load(){
   try{setFont(Number(localStorage.getItem(fontKey)))}catch{setFont(defaultFont)}
   try{
-    setTip(localStorage.getItem(tipKey)??'');
+    loadTip();
+    try{applyTipSize(JSON.parse(localStorage.getItem(tipSizeKey)))}catch{applyTipSize(null)}
     folded=localStorage.getItem(viewKey)==='week';
     for(const p of [oldPrefix,prefix]){
       for(let i=0;i<localStorage.length;i++){
@@ -751,9 +782,13 @@ function adjustRow(track,key,turns){
   }catch{rowSaved=false}
   updateNotice();
 }
+function wheelTurns(e){
+  if(!e.deltaY||e.ctrlKey===e.altKey)return 0;
+  return clamp(-e.deltaY/(e.deltaMode===1?3:e.deltaMode===2?1:100),-2,2);
+}
 function zoom(e){
-  if(!e.deltaY||(!e.ctrlKey&&!e.altKey)||(e.ctrlKey&&e.altKey))return;
-  const turns=clamp(-e.deltaY/(e.deltaMode===1?3:e.deltaMode===2?1:100),-2,2);
+  const turns=wheelTurns(e);
+  if(!turns)return;
   if(e.altKey){
     const key=book.dataset.row||e.target.closest('[data-row]')?.dataset.row;
     if(!key)return;
@@ -910,11 +945,11 @@ function paintArea(area,runs){
 
 // Keep native text undo (including IME grouping) and save the corresponding
 // color runs. A formatting-only edit has no native undo entry of its own.
-function bindEdits(a,d,key,n){
-  const r=d.record,undo=[],redo=[];
+function bindEdits(a,r,key,commit){
+  const undo=[],redo=[];
   let before;
   function apply(value){
-    putCell(r,key,value);paintArea(a,value.marks);persist(n,r);
+    putCell(r,key,value);paintArea(a,value.marks);commit();
   }
   function remember(old,format){
     redo.length=0;
@@ -953,7 +988,6 @@ function bindEdits(a,d,key,n){
     before=[a.selectionStart,a.selectionEnd];
   };
   a.oninput=event=>{
-    select(n);
     const type=event.inputType,history=type==='historyUndo'||type==='historyRedo';
     if(!history||!revert(type==='historyRedo',false)){
       const old=editorCell(r,key);
@@ -963,41 +997,53 @@ function bindEdits(a,d,key,n){
       apply({text:a.value,marks});
     }
     before=null;
-    if(hasContent(r))extendAfter(d);
   };
 }
 
-let activeArea,hintTimer;
+let activeArea;
 const colors=$('colors');
-// Keep the native selection when clicking or tapping the color controls.
-colors.addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault()});
-function colorSelection(style){
-  const a=activeArea;
-  if(!a?.isConnected||a.disabled||a.selectionStart===a.selectionEnd){
-    $('colorHint').hidden=false;clearTimeout(hintTimer);
-    hintTimer=setTimeout(()=>$('colorHint').hidden=true,2000);
-    return;
+const tipColors=colors.cloneNode(true);
+tipColors.id='tipColors';
+for(const child of tipColors.querySelectorAll('[id]')){
+  child.id='tip'+child.id[0].toUpperCase()+child.id.slice(1);
+}
+tipText.parentElement.after(tipColors);
+function bindPalette(toolbar,getArea){
+  const [background,foreground]=toolbar.querySelectorAll('.colorMode button');
+  const hint=toolbar.querySelector('.colorHint'),swatches=toolbar.querySelector('.swatches');
+  let hintTimer;
+  // Keep the native selection when clicking or tapping a color.
+  toolbar.addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault()});
+  function colorSelection(style){
+    const a=getArea();
+    if(!a?.isConnected||a.disabled||a.selectionStart===a.selectionEnd){
+      hint.hidden=false;clearTimeout(hintTimer);
+      hintTimer=setTimeout(()=>hint.hidden=true,2000);
+      return;
+    }
+    hint.hidden=true;
+    a.focus({preventScroll:true});
+    a.setColor(style);
   }
-  $('colorHint').hidden=true;
-  a.focus({preventScroll:true});
-  a.setColor(style);
+  function showPalette(useText){
+    background.setAttribute('aria-pressed',String(!useText));
+    foreground.setAttribute('aria-pressed',String(useText));
+    swatches.replaceChildren(...palette.map(([name,bg,fg],i)=>{
+      const button=el('button');
+      button.title=name+'色'+(useText?'文字':'高亮');
+      button.setAttribute('aria-label',button.title);
+      button.style.setProperty('--color',useText?fg:bg);
+      button.onclick=()=>colorSelection((useText?11:1)+i);
+      return button;
+    }));
+  }
+  background.onclick=()=>showPalette(false);
+  foreground.onclick=()=>showPalette(true);
+  toolbar.querySelector('.clearMark').onclick=()=>colorSelection(0);
+  showPalette(false);
 }
-function showPalette(foreground){
-  $('background').setAttribute('aria-pressed',String(!foreground));
-  $('foreground').setAttribute('aria-pressed',String(foreground));
-  $('swatches').replaceChildren(...palette.map(([name,bg,fg],i)=>{
-    const button=el('button');
-    button.title=name+'色'+(foreground?'文字':'高亮');
-    button.setAttribute('aria-label',button.title);
-    button.style.setProperty('--color',foreground?fg:bg);
-    button.onclick=()=>colorSelection((foreground?11:1)+i);
-    return button;
-  }));
-}
-$('background').onclick=()=>showPalette(false);
-$('foreground').onclick=()=>showPalette(true);
-$('clearMark').onclick=()=>colorSelection(0);
-showPalette(false);
+bindPalette(colors,()=>activeArea);
+bindPalette(tipColors,()=>tipText);
 document.addEventListener('focusin',e=>{
   if(!colors.contains(e.target))activeArea=e.target.matches('.editor textarea')?e.target:null;
 });
@@ -1032,7 +1078,10 @@ function newDay(n){
     a.dataset.row=key;
     a.onfocus=()=>{select(n);selectRow(key,d.parentNode);reveal(d)};
     a.onpointerdown=()=>{select(n);selectRow(key,d.parentNode)};
-    bindEdits(a,d,key,n);
+    bindEdits(a,r,key,()=>{
+      select(n);persist(n,r);
+      if(hasContent(r))extendAfter(d);
+    });
     box.append(a);d.append(box);
     paintArea(a,editorCell(r,key).marks);
   }
@@ -1205,32 +1254,79 @@ function closePop(){
 }
 function tipStatus(){
   const state=$('tipState');
-  state.toggleAttribute('data-error',!tipSaved);
-  state.textContent=!tipSaved?'保存失败，请先复制内容':connected?'已存本机 · '+$('cloudText').textContent:'已保存到本机';
+  state.toggleAttribute('data-error',!tipSaved||tipText.disabled);
+  state.textContent=tipText.disabled?'读取失败，已暂停同步':!tipSaved?'保存失败，请先复制内容':
+    connected?'已存本机 · '+$('cloudText').textContent:'已保存到本机';
+  $('tipCount').textContent=Array.from(tipText.value).length+' 字';
 }
-function setTip(text){
-  tip=text;
+// The old key can contain any plain text, including a JSON-looking note.
+// A separate versioned entry saves the text and colors in one operation.
+function storedTip(){
+  const raw=localStorage.getItem(tipKey);
+  if(raw===null)return {tip:localStorage.getItem(oldTipKey)??''};
+  const data=JSON.parse(raw);
+  if(typeof data?.tip!=='string')throw Error('便签格式无效');
+  return readTip(data);
+}
+function loadTip(){
+  try{
+    const saved=storedTip();
+    tipText.disabled=false;
+    if(!sameCell(cell(tipRecord,'tip'),cell(saved,'tip')))setTip(saved);
+  }catch{tipText.disabled=true}
+  tipStatus();updateNotice();
+}
+function setTip(note){
+  putCell(tipRecord,'tip',cell(note,'tip'));
+  tipText.resetHistory();
+  const {text,marks}=editorCell(tipRecord,'tip');
   if(tipText.value!==text){
     const start=tipText.selectionStart,end=tipText.selectionEnd;
     tipText.value=text;
     if(document.activeElement===tipText)tipText.setSelectionRange(start,end);
   }
-  $('tipCount').textContent=Array.from(tipText.value).length+' 字';
-  tipStatus();
+  paintArea(tipText,marks);
 }
-function saveTip(text){
+function saveTip(){
   try{
-    if(text==='')localStorage.removeItem(tipKey);
-    else localStorage.setItem(tipKey,text);
-    tipSaved=true;
+    localStorage.setItem(tipKey,JSON.stringify(tipRecord));
+    localStorage.removeItem(oldTipKey);
+    tipSaved=true;tipText.disabled=false;
   }catch{tipSaved=false}
-  setTip(text);updateNotice();
+  tipStatus();updateNotice();
   if(!cloudApplying)changedLocally();
 }
+bindEdits(tipText,tipRecord,'tip',saveTip);
+function applyTipSize(size){
+  for(const key of ['width','height']){
+    const value=size?.[key];
+    if(Number.isFinite(value)&&value>0)tipPanel.style.setProperty('--tip-'+key,value+'px');
+    else tipPanel.style.removeProperty('--tip-'+key);
+  }
+  if(tipPanel.open)alignInk(tipText);
+}
+function resizeTip(size){
+  applyTipSize(size);
+  try{
+    if(size) localStorage.setItem(tipSizeKey,JSON.stringify(size));
+    else localStorage.removeItem(tipSizeKey);
+    tipSizeSaved=true;
+  }catch{tipSizeSaved=false}
+  updateNotice();
+}
+tipPanel.addEventListener('wheel',e=>{
+  const turns=wheelTurns(e);
+  if(!turns)return;
+  e.preventDefault();
+  const {width,height}=tipPanel.getBoundingClientRect();
+  const factor=Math.pow(1.28,turns);
+  if(e.ctrlKey)resizeTip({width:clamp(Math.round(width*factor),320,innerWidth*.94),height});
+  else resizeTip({width,height:clamp(Math.round(height*factor),268,innerHeight*.92)});
+},{passive:false});
+$('tipTitle').ondblclick=()=>resizeTip(null);
 $('tipBtn').onclick=()=>{
-  closePop();tipStatus();tipPanel.showModal();
+  closePop();tipStatus();tipPanel.showModal();alignInk(tipText);
 };
-tipText.oninput=()=>saveTip(tipText.value);
 $('tipClose').onclick=$('tipDone').onclick=()=>tipPanel.close();
 tipPanel.addEventListener('click',e=>{
   if(e.target!==tipPanel)return;
@@ -1285,7 +1381,7 @@ function download(text,type,name){
 }
 function backup(){
   const doc={format:'dayfold-v2',created:new Date().toISOString(),days:Object.fromEntries(sorted().map(([n,r])=>[iso(n),r]))};
-  if(tip!=='')doc.tip=tip;
+  if(tipRecord.tip!=='')Object.assign(doc,tipRecord);
   return JSON.stringify(doc,null,2);
 }
 $('backup').onclick=()=>download(backup(),'application/json','todolist_tool_备份_'+iso(now)+'.json');
@@ -1305,8 +1401,8 @@ $('file').onchange=async()=>{
   const overlap=[...days.keys()].filter(n=>entries.has(n)).length;
   const items=[days.size&&days.size+' 天记录',hasTip&&'全局便签'].filter(Boolean).join('和');
   if(!confirm('导入'+items+'？'+(overlap?'将覆盖 '+overlap+' 个日期的现有内容。':'')+
-     (hasTip&&tip&&tip!==data.tip?'将覆盖当前全局便签。':'')+'其他日期不受影响。'))return;
-  if(hasTip)saveTip(data.tip);
+     (hasTip&&tipRecord.tip&&!sameCell(cell(tipRecord,'tip'),cell(data,'tip'))?'将覆盖当前全局便签。':'')+'其他日期不受影响。'))return;
+  if(hasTip){setTip(data);saveTip()}
   let recent=firstDay;
   for(const [n,r] of days){persist(n,r);recent=Math.max(recent,n)}
   if(days.size){dataBounds();render(recent)}
@@ -1319,8 +1415,12 @@ setInterval(midnight,30000);
 window.addEventListener('focus',midnight);
 window.addEventListener('storage',e=>{
   if(e.key===fontKey&&e.storageArea===localStorage){setFont(Number(e.newValue));return}
-  if(e.key===tipKey&&e.storageArea===localStorage){
-    if(tipSaved)setTip(localStorage.getItem(tipKey)??'');
+  if(e.key===tipSizeKey&&e.storageArea===localStorage){
+    try{applyTipSize(JSON.parse(e.newValue))}catch{applyTipSize(null)}
+    return;
+  }
+  if((e.key===tipKey||e.key===oldTipKey)&&e.storageArea===localStorage){
+    if(tipSaved)loadTip();
     return;
   }
   if(!e.key?.startsWith(prefix))return;
@@ -1345,7 +1445,7 @@ let connected=false,cloudBusy=false,cloudApplying=false,cloudDirty=false;
 let timer,again=false,retryMs=20000,review=null,lastCheck=0,ready=false;
 let declinedRecovery=null;
 const panel=$('cloudPanel');
-const localSnapshot=()=>({days:Object.fromEntries(sorted().map(([n,r])=>[iso(n),readDay(r)])),tip});
+const localSnapshot=()=>({days:Object.fromEntries(sorted().map(([n,r])=>[iso(n),readDay(r)])),...readTip(tipRecord)});
 function failure(code,message){return Object.assign(new Error(message),{code})}
 async function request(op,args={}){
   let result;
@@ -1434,7 +1534,7 @@ function checkRecovered(source,remote,local,base){
   declinedRecovery=null;
 }
 function checkStorage(){
-  if(!storeOK||!tipSaved||failed.size||unread.size)throw failure('disk','有本机记录未能读写。请先导出备份，暂不更新云端。');
+  if(!storeOK||tipText.disabled||!tipSaved||failed.size||unread.size)throw failure('disk','有本机记录未能读写。请先导出备份，暂不更新云端。');
 }
 function withLock(job){
   return navigator.locks?.request ? navigator.locks.request('dayfold-youdao',job) : job();
@@ -1447,7 +1547,7 @@ function assertFreshTab(snapshot){
     const date=key.slice(prefix.length);if(!Number.isFinite(fromISO(date)))continue;
     const row=readDay(JSON.parse(localStorage.getItem(key)));if(hasContent(row))actual[date]=row;
   }
-  if(!DayMerge.same(snapshot,{days:actual,tip:localStorage.getItem(tipKey)??''}))
+  if(!DayMerge.same(snapshot,{days:actual,...storedTip()}))
     throw failure('tab','另一个窗口也在编辑。请先导出备份并重新打开，避免覆盖。');
 }
 function useCloud(start,confirmed){
@@ -1459,7 +1559,7 @@ function useCloud(start,confirmed){
     localStorage.setItem(savedBefore,DayMerge.encode(current));
     cloudApplying=true;
     try{
-      if(current.tip!==combined.tip)saveTip(combined.tip);
+      if(!sameCell(cell(current,'tip'),cell(combined,'tip'))){setTip(combined);saveTip()}
       const updates=new Set([...Object.keys(current.days),...Object.keys(combined.days)]);
       let daysChanged=false;
       for(const key of updates){
@@ -1525,7 +1625,7 @@ function choose(){
     value={text:c.local.text+'\n'+c.remote.text,
            marks:c.local.marks.concat(c.remote.marks.map(([a,b,s])=>[a+shift,b+shift,s]))};
   }
-  if(c.field==='tip')r.tip=value.text;
+  if(c.field==='tip')putCell(r,'tip',value);
   else{
     const row=r.days[c.date]??=fresh();
     putCell(row,c.field,value);if(!hasContent(row))delete r.days[c.date];
@@ -1543,7 +1643,7 @@ async function transaction(key,resolved){
   checkRecovered(result,remote,start,base);
   const useChoice=resolved&&DayMerge.same(resolved.start,start)&&
     DayMerge.same(resolved.remote,remote)&&DayMerge.same(resolved.base,base);
-  const merged=useChoice?{days:resolved.days,tip:resolved.tip,conflicts:[]}:DayMerge.merge(base,start,remote);
+  const merged=useChoice?{days:resolved.days,...readTip(resolved),conflicts:[]}:DayMerge.merge(base,start,remote);
   if(merged.conflicts.length){
     review={...merged,start,base,remote,i:0};
     showConflict();if(!book.contains(document.activeElement))openCloud();

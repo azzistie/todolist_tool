@@ -89,6 +89,51 @@ static class SyncSession
         Request(new { op = "write", expected = cleared, text = original });
     }
 
+    static void CheckTipMarks(string original)
+    {
+        Map doc = Json.Deserialize<Map>(original);
+        doc["tip"] = "甲\U0001F4DD乙"; // Four UTF-16 units.
+        string plain = Json.Serialize(doc);
+        int[][] marks = { new[] { 0, 1, 1 }, new[] { 1, 3, 16 }, new[] { 3, 4, 6 } };
+        doc["tipMarks"] = marks;
+        string local = Json.Serialize(doc);
+        Request(new { op = "write", expected = original, text = local });
+        if ((string)Request(new { op = "read" })["text"] != local)
+            throw new Exception("Tip highlight arrays changed");
+
+        string escaped = local.Replace("[", "\\[").Replace("]", "\\]");
+        Youdao.Note = escaped;
+        Map recovered = Request(new { op = "read" });
+        if ((string)recovered["raw"] != escaped || (string)recovered["text"] != local)
+            throw new Exception("Tip highlight bracket recovery failed");
+        doc["tipMarks"] = Json.Serialize(marks);
+        string wire = Json.Serialize(doc).Replace("[", "\\u005b").Replace("]", "\\u005d");
+        Request(new { op = "write", expected = escaped, text = wire });
+        if ((string)Request(new { op = "read" })["text"] != wire)
+            throw new Exception("Escaped tip highlight ranges changed");
+
+        foreach (object bad in new object[] {
+            null, false, 23, new Map(), new int[0][], "[]", "bad", "[[0,1]]",
+            "[[0,1.5,1]]", "[[-1,1,1]]", "[[2,2,1]]", "[[0,5,1]]",
+            "[[0,2,1],[1,4,2]]", "[[0,1,7]]", "[[0,1,17]]", "[[0,1,\"3\"]]"
+        }) {
+            doc["tipMarks"] = bad;
+            Request(new { op = "write", expected = wire, text = Json.Serialize(doc) }, "format");
+        }
+        doc["tipMarks"] = marks;
+        doc["tip"] = "";
+        Request(new { op = "write", expected = wire, text = Json.Serialize(doc) }, "format");
+        doc.Remove("tip");
+        Request(new { op = "write", expected = wire, text = Json.Serialize(doc) }, "format");
+        if (Youdao.Note != wire) throw new Exception("Invalid tip highlights overwrote the note");
+        Youdao.Note = Json.Serialize(doc);
+        Request(new { op = "read" }, "format");
+        Youdao.Note = wire;
+        Request(new { op = "write", expected = wire, text = plain });
+        if (Youdao.Note != plain) throw new Exception("Removing colors changed the tip");
+        Request(new { op = "write", expected = plain, text = original });
+    }
+
     static void CheckLegacyCleanup()
     {
         string root = Path.Combine(Path.GetTempPath(), "todolist-legacy-" + Guid.NewGuid().ToString("N"));
@@ -146,6 +191,7 @@ static class SyncSession
         Request(new { op = "write", expected = original, text });
         if ((string)Request(new { op = "read" })["text"] != text) throw new Exception("Write failed");
         CheckTip(text);
+        CheckTipMarks(text);
 
         Request(new { op = "logout" });
         CheckStatus(false);
