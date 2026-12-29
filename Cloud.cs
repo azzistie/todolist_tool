@@ -93,8 +93,11 @@ static class Cloud
             return true;
         }catch(Exception){return false;}
     }
+    // Only punctuation that Markdown can escape and JSON cannot. Escaped
+    // quotes, slashes, backslashes, control codes and Unicode remain untouched.
+    const string MarkdownPunctuation="!#$%&'()*+,-.:;<=>?@[]^_\x60{|}~";
     // Youdao's Markdown editor can escape array brackets outside JSON strings
-    // and stars inside text columns or the global tip. Consume JSON escapes in pairs.
+    // and punctuation inside text columns or the global tip. Consume escapes in pairs.
     // Only accept a repair if the entire document passes schema validation.
     static string ReadText(string raw){
         if(String.IsNullOrWhiteSpace(raw)||raw.IndexOf('\\')<0)return raw;
@@ -124,7 +127,7 @@ static class Cloud
             for(++i;i<raw.Length&&raw[i]!='"';i++){
                 if(raw[i]!='\\')continue;
                 if(++i>=raw.Length)return raw;
-                if(!field||raw[i]!='*')continue;
+                if(!field||MarkdownPunctuation.IndexOf(raw[i])<0)continue;
                 if(output==null)output=new StringBuilder(raw.Length);
                 output.Append(raw,copied,i-1-copied);
                 copied=i;

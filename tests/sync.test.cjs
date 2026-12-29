@@ -81,9 +81,35 @@ console.log('PASS: shared tip, JSON backups, Markdown escaping, independent edit
 const original = JSON.stringify({format: 'dayfold-v2', days});
 const escaped = original.replace('[[26', '\\[\\[26');
 const both = escaped.replace('11]]', '11\\]\\]').replace('任务 *', '任务 \\*');
+assert.equal(DayMerge.literalText(escaped),null);
+assert.equal(DayMerge.literalText(both).days['2026-01-01'].run,'任务 \\*');
+
+// Simulate Markdown adding one extra slash before every punctuation mark
+// that cannot already form a valid JSON escape. Real backslashes must survive.
+const punctuation="!#$%&'()*+,-.:;<=>?@[]^_\x60{|}~";
+const sample='  中文📝\n\tC:\\work\\[1]\\*  \\n \\u002a \\"  "goal":"value" </textarea> / '+
+  Array.from(punctuation,c=>'x'+c+'z').join(' ');
+const special={days:{'2026-01-01':{goal:sample,run:sample,detail:sample,
+  marks:{detail:[[0,4,12]]}}},tip:sample};
+const safeNote=DayMerge.encode(special,true);
+const oldNote=DayMerge.encode(special);
+const damaged=Array.from(punctuation).reduce((s,c)=>s.replaceAll('x'+c+'z','x\\'+c+'z'),oldNote)
+  .replace('[[0,4,12]]','\\[\\[0,4,12\\]\\]');
+assert(DayMerge.same(special,DayMerge.decode(safeNote)));
+assert.equal(context.parseBackup(safeNote).tip,sample);
+assert.equal(DayMerge.literalText(safeNote),null);
+const literal=DayMerge.literalText(damaged);
+for(const c of punctuation){
+  assert(!safeNote.includes('x'+c+'z'));
+  assert(literal.tip.includes('x\\'+c+'z'));
+}
+assert(literal.days['2026-01-01'].goal.includes('C:\\work\\[1]\\*'));
+assert.deepEqual(Array.from(literal.days['2026-01-01'].marks.detail[0]),[0,4,12]);
+const badMarks=JSON.parse(wire);
+badMarks.days['2026-01-01'].marks.detail='[[26,48,19]]';
 const bad = [escaped.replace('48,11', '99,11'), escaped.replace('goal', 'unknown'),
-  wire.replace('48,11', '48,19'), escaped + 'extra'];
-const validNotes = [wire, local, original, escaped, both, tipWire];
+  JSON.stringify(badMarks), escaped + 'extra', original.replace('任务 *','任务 \\q')];
+const validNotes = [wire, local, original, escaped, both, tipWire, safeNote, oldNote, damaged];
 const notes = [...validNotes, ...bad];
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'todolist-sync-'));
 const exe = path.join(tmp, 'SyncReader.exe');
@@ -100,7 +126,9 @@ try {
   assert.equal(results.length, notes.length);
   for (const [i, result] of results.entries()) {
     assert.equal(result.ok, i < validNotes.length, 'Cloud validation case ' + i);
-    if (result.ok) assert(DayMerge.same(notes[i]===tipWire?withTip:data, DayMerge.decode(result.text)));
+    const expected=[safeNote,oldNote,damaged].includes(notes[i])?special:notes[i]===tipWire?withTip:data;
+    if (result.ok) assert(DayMerge.same(expected,DayMerge.decode(result.text)));
+    if (notes[i]===damaged) assert.equal(result.text,oldNote);
     if (i === 3 || i === 4) assert.equal(result.text, original);
   }
   console.log('PASS: legacy arrays, Markdown escapes, cloud round trip, invalid notes');

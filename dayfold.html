@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>todolist_tool · 时间记录</title>
 <style>*{box-sizing:border-box}
-:root{--line:#dfe5e4;--ink:#1e302e;--muted:#667370;--green:#087962;--rail:104px;--normal:180px;--row-header:50px;color-scheme:light}
+:root{--line:#dfe5e4;--ink:#1e302e;--muted:#667370;--green:#087962;--rail:104px;--normal:180px;--row-header:50px;--editor-size:16px;color-scheme:light}
 body{margin:0;padding:0 18px 16px;height:100vh;height:100dvh;display:flex;flex-direction:column;font:1rem/1.55 "Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:white;color:var(--ink)}
 [hidden]{display:none!important}
 button,input,textarea{color:inherit;font:inherit}
@@ -49,7 +49,7 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 .selected .stamp{color:#075f50;background:#dff2ec;box-shadow:inset 0 2px var(--green)}
 .selected .stamp span{color:#216857}
 .selected{background:#f6fbf9}
-.editor{position:relative;min-width:0;min-height:0;overflow:hidden;--pad:11px 13px}
+.editor{position:relative;min-width:0;min-height:0;overflow:hidden;--pad:11px 13px;font-size:var(--editor-size)}
 .editor:hover{background:#f4f9f7}
 .editor:focus-within{box-shadow:inset 0 0 0 1.5px #45a18e;background:white}
 .editor textarea:disabled{background:#fff3e7}
@@ -62,7 +62,13 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 .ink+textarea::selection{color:transparent;background:#4089ee42}
 .tint{border-radius:3px}
 @media(forced-colors:active){.ink{display:none}.ink+textarea{color:CanvasText}}
-#colors,#colorMode,#swatches{display:flex;align-items:center;gap:2px}
+#formatTools,#colors,#colorMode,#swatches,.fontControl{display:flex;align-items:center;gap:2px}
+#formatTools{gap:6px 14px;flex-wrap:wrap;justify-content:center}
+.fontControl{padding:2px;border:1px solid var(--line);border-radius:7px;gap:0;background:#f8faf9}
+.fontControl button{min-height:28px;min-width:28px;padding:0 5px;font-size:1.05rem;color:#465954;border-radius:5px}
+.fontControl button:hover{background:#e1f0eb;color:var(--green)}
+.fontControl button:nth-child(2){font-size:.875rem;font-weight:600;font-variant-numeric:tabular-nums;min-width:48px;background:white;gap:4px;box-shadow:0 1px 3px #193d331c}
+.fontControl button span{font-size:.75rem;color:var(--muted);font-weight:400}
 #colors{position:relative;gap:9px}
 #colorMode{background:#eff3f2;border-radius:7px;padding:3px}
 #colors button{padding:0 8px;min-height:28px;color:#566761;font-size:.84375rem}
@@ -73,10 +79,10 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 #colors #clearMark{gap:4px;padding:0 5px}
 #clearMark svg{width:16px}
 #colorHint{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);padding:6px 12px;background:#213c36;color:white;white-space:nowrap;font-size:.875rem;border-radius:6px;pointer-events:none}
-@media(max-width:1080px){
+@media(max-width:1170px){
  header{flex-wrap:wrap}
  body header{height:auto;padding:7px 0}
- #colors{order:1;flex:0 0 100%;justify-content:center}
+ #formatTools{order:1;flex:0 0 100%}
 }
 @media(max-width:410px){
  #colors{gap:4px}
@@ -165,12 +171,14 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 #tipHead{padding:13px 14px 13px 22px;background:#fff4cb;border-bottom:1px solid #eee3c3}
 #tipTitle{font-size:1.0625rem;color:#55431c}
 #tipTitle svg{width:20px;height:20px}
-#tipClose{margin-left:auto;color:#745f34}
+#tipHead .fontControl{margin-left:auto;background:#ffffff61;border-color:#e8daae}
+#tipClose{color:#745f34}
 #tipClose:hover{background:#78541212}
 #tipText{
   display:block;margin:14px 22px 0;width:calc(100% - 44px);height:min(330px,52dvh);
-  padding:0;border:none;outline:none;resize:none;font:inherit;line-height:30px;tab-size:4;caret-color:var(--green);
-  background:repeating-linear-gradient(transparent 0 29px,#eee9d8 29px 30px) local;
+  --rule:1.875em;
+  padding:0;border:none;outline:none;resize:none;font:inherit;font-size:var(--editor-size);line-height:var(--rule);tab-size:4;caret-color:var(--green);
+  background:repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px),#eee9d8 calc(var(--rule) - 1px) var(--rule)) local;
   scrollbar-width:thin;scrollbar-color:#ded5b7 transparent
 }
 #tipText::placeholder{color:#827961}
@@ -187,6 +195,10 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 @media(max-width:380px){
  #today,#fold,#tipBtn{padding:0 4px}
  #cloudBtn{padding:0 4px}
+ #tipHead{padding:10px;gap:5px}
+ #tipTitle{font-size:.9375rem;gap:4px}
+ .fontControl button span{display:none}
+ .fontControl button:nth-child(2){min-width:32px}
 }
 </style>
 </head>
@@ -205,6 +217,8 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
     <button id="today">今天</button>
     <button id="next" class="icon" aria-label="后一天"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
   </div>
+  <div id="formatTools">
+  <div id="fontControls" class="fontControl" role="group" aria-label="全局显示字号"></div>
   <div id="colors" role="group" aria-label="选中文字后设置颜色">
     <div id="colorMode">
       <button id="background" aria-pressed="true" title="给选中的文字加底色">高亮</button>
@@ -213,6 +227,7 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
     <div id="swatches"></div>
     <button id="clearMark" aria-label="清除选中文字的颜色" title="清除选中文字的颜色"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 11-12a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3L11 21H8l-4-4a1 1 0 0 1 0-1Z M9 11l7 7 M11 21h10"/></svg><span>清除</span></button>
     <div id="colorHint" role="status" hidden>请先在编辑框里选中文字</div>
+  </div>
   </div>
   <div class="nav">
     <button id="tipBtn" title="全局便签" aria-haspopup="dialog" aria-controls="tipPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9l-7 7Z M14 21v-5a2 2 0 0 1 2-2h5 M7.5 8h9 M7.5 12H12"/></svg>Tip</button>
@@ -233,6 +248,7 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 <dialog id="tipPanel" aria-labelledby="tipTitle">
   <div id="tipHead">
     <strong id="tipTitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9l-7 7Z M14 21v-5a2 2 0 0 1 2-2h5 M7.5 8h9 M7.5 12H12"/></svg>全局便签</strong>
+    <div id="tipFontControls" class="fontControl" role="group" aria-label="全局显示字号"></div>
     <button id="tipClose" class="icon" title="关闭 (Esc)" aria-label="关闭便签"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
   </div>
   <textarea id="tipText" aria-labelledby="tipTitle" placeholder="记下长期目标、常用信息或随时要看的提醒…" spellcheck="false" autofocus></textarea>
@@ -427,19 +443,20 @@ function parseBackup(raw){
     const {days,tip}=snapshot(data);
     const doc = { format: 'dayfold-v2', created: new Date().toISOString(), days };
     if(tip!=='')doc.tip=tip;
-    // Markdown editors can turn [[...]] into \[\[...]], invalidating JSON.
-    // Stringify only the cloud runs so the escaping below also protects their
-    // brackets. Browser storage and exported backups retain the original arrays.
-    if(forNote){
-      for(const row of Object.values(doc.days)){
-        if(row.marks)for(const k of Object.keys(row.marks))row.marks[k]=JSON.stringify(row.marks[k]);
-      }
+    if(!forNote)return JSON.stringify(doc);
+    // Keep arrays local. On the wire, the same escaping protects the brackets
+    // of each serialized list as well as punctuation in the user's text.
+    for(const row of Object.values(doc.days)){
+      if(row.marks)for(const k of Object.keys(row.marks))row.marks[k]=JSON.stringify(row.marks[k]);
     }
-    // Consume escaped backslashes and quotes as pairs before toggling the string flag.
-    let inside=false;
-    return JSON.stringify(doc).replace(/\\["\\]|["<>&*!#_~|[\]\x60\u00a0\u2028\u2029]| {2,}/g, part => {
-      if(part==='"'){inside=!inside;return part}
-      if(!inside)return part;
+    // JSON.stringify produces compact field names. Only enter a text value
+    // after its field name, leaving keys, dates and JSON syntax readable.
+    // Match \" and \\ as pairs. Never rewrite the \ in \t, \n or \uXXXX.
+    const tokens=/"(?:goal|run|detail|tip)":"|\\["\\]|[\x21-\x2f\x3a-\x40\x5b\x5d-\x60\x7b-\x7e\u00a0\u2028\u2029]| {2,}/g;
+    let inText=false;
+    return JSON.stringify(doc).replace(tokens,part=>{
+      if(part[0]==='"'){inText=part.length>1;return part}
+      if(!inText)return part;
       const c = part[0] === '\\' ? part[1] : part[0];
       return ('\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')).repeat(c === ' ' ? part.length : 1);
     });
@@ -448,6 +465,21 @@ function parseBackup(raw){
   function same(a, b) {
     if (a == null || b == null) return a === b;
     return JSON.stringify(snapshot(a)) === JSON.stringify(snapshot(b));
+  }
+
+  // For a repaired legacy note, try a second reading with the extra
+  // backslashes kept literally in the user's text, not around JSON arrays.
+  function literalText(raw){
+    let inside=false,ambiguous=false;
+    const alternate=raw.replace(/\\.|"/gs,part=>{
+      if(part==='"'){inside=!inside;return part}
+      const c=part[1];
+      if(!inside)return c==='['||c===']'?c:part;
+      if('"\\/bfnrtu'.includes(c))return part;
+      ambiguous=true;
+      return '\\'+part;
+    });
+    return ambiguous?decode(alternate):null;
   }
 
   function merge(base, local, remote) {
@@ -473,7 +505,7 @@ function parseBackup(raw){
     return { days, tip, conflicts };
   }
 
-  globalThis.DayMerge = Object.freeze({ decode, encode, merge, same });
+  globalThis.DayMerge = Object.freeze({ decode, encode, merge, same, literalText });
 })();
 
 // Edits use the original textarea's UTF-16 offsets. A selection ending at
@@ -521,6 +553,8 @@ const tipKey='dayfold:tip',tipPanel=$('tipPanel'),tipText=$('tipText');
 let tip='',tipSaved=true;
 const prefix='dayfold:2:', oldPrefix='dayfold:1:', viewKey='dayfold:view', widthKey='dayfold:widths';
 const heightKey='dayfold:row-scales', rowScales=new Map();
+const fontKey='dayfold:editor-size', defaultFont=16, minFont=10, maxFont=32;
+let fontSize=defaultFont,fontSaved=true;
 let rowSaved=true, rowTrack=null;
 const entries=new Map(), widths=new Map(), failed=new Set(), unread=new Set(), oldDays=new Set();
 let now=localToday(), anchor=now, selected=null, folded=false, lo=now, hi=now;
@@ -533,11 +567,44 @@ function updateNotice(){
   const notice=$('notice');
   notice.textContent=unread.size?'部分旧记录无法读取，对应日期已锁定。':
     (!storeOK||failed.size||!tipSaved)?'本机未能保存，请先从右上角导出备份。':
-    (!layoutSaved||!rowSaved)?'部分尺寸设置仅在本次打开期间有效。':'';
+    (!layoutSaved||!rowSaved||!fontSaved)?'部分尺寸设置仅在本次打开期间有效。':'';
   notice.hidden=!notice.textContent;
+}
+// Display preference only. Keep the native editor and its highlight layer
+// on the same font metrics without changing the saved text or selection.
+const fontControls=[$('fontControls'),$('tipFontControls')].map(group=>{
+  const prefix=group===$('fontControls')?'font':'tipFont';
+  function button(name,label,title,action){
+    const b=el('button','',label);
+    b.id=prefix+name;b.title=title;b.setAttribute('aria-label',title);
+    b.onclick=action;group.append(b);return b;
+  }
+  group.onpointerdown=e=>{if(e.target.closest('button'))e.preventDefault()};
+  const down=button('Down','−','缩小日程和便签字号',()=>setFont(fontSize-1,true));
+  const size=button('Size','','恢复默认字号',()=>setFont(defaultFont,true));
+  const up=button('Up','+','放大日程和便签字号',()=>setFont(fontSize+1,true));
+  size.setAttribute('aria-live','polite');
+  return {down,size,up};
+});
+function setFont(value,save=false){
+  fontSize=Number.isInteger(value)&&value>=minFont&&value<=maxFont?value:defaultFont;
+  document.documentElement.style.setProperty('--editor-size',fontSize+'px');
+  for(const {down,size,up} of fontControls){
+    down.disabled=fontSize===minFont;up.disabled=fontSize===maxFont;
+    size.replaceChildren(el('span','','字号'),String(fontSize));
+    size.title='当前字号 '+fontSize+' px，点击恢复 '+defaultFont+' px';
+    size.setAttribute('aria-label',size.title);
+  }
+  if(save){
+    try{localStorage.setItem(fontKey,String(fontSize));fontSaved=true}
+    catch{fontSaved=false}
+    updateNotice();
+  }
+  for(const area of book.querySelectorAll('.ink + textarea'))alignInk(area);
 }
 // The first edit of a v1 day writes a v2 record. Original lists stay untouched.
 function load(){
+  try{setFont(Number(localStorage.getItem(fontKey)))}catch{setFont(defaultFont)}
   try{
     setTip(localStorage.getItem(tipKey)??'');
     folded=localStorage.getItem(viewKey)==='week';
@@ -1251,6 +1318,7 @@ function midnight(){
 setInterval(midnight,30000);
 window.addEventListener('focus',midnight);
 window.addEventListener('storage',e=>{
+  if(e.key===fontKey&&e.storageArea===localStorage){setFont(Number(e.newValue));return}
   if(e.key===tipKey&&e.storageArea===localStorage){
     if(tipSaved)setTip(localStorage.getItem(tipKey)??'');
     return;
@@ -1344,13 +1412,9 @@ function previous(){
   return x===null?null:decodeCloud(x);
 }
 function checkRecovered(source,remote,local,base){
-  if(!source.raw||!source.raw.includes('\\*'))return;
-  // Decode a second interpretation, keeping each stray backslash literally,
-  // to locate the affected cells without touching unrelated stars or escapes.
-  // The host validated the recovered document. Also undo structural bracket
-  // escapes in this alternate reading, leaving paired backslashes untouched.
-  const literal=decodeCloud(source.raw.replace(/\\(.)/gs,(pair,c)=>
-    c==='*'?'\\\\*':c==='['||c===']'?c:pair));
+  if(!source.raw)return;
+  const literal=DayMerge.literalText(source.raw);
+  if(!literal)return;
   const unknown=[];
   if(remote.tip!==literal.tip&&remote.tip!==local.tip&&remote.tip!==base?.tip)unknown.push('全局便签');
   for(const [day,row] of Object.entries(remote.days)){
@@ -1361,10 +1425,10 @@ function checkRecovered(source,remote,local,base){
   }
   if(unknown.length){
     const label=unknown.slice(0,3).join('、')+(unknown.length>3?' 等 '+unknown.length+' 栏':'');
-    if(declinedRecovery===source.raw||!confirm('有道返回的星号带有 Markdown 转义符，本机没有一致的副本可供核对。\n'+label+
-                '\n是否将这些栏里的「\\*」还原为「*」后继续同步？取消可保留两边原状。')){
+    if(declinedRecovery===source.raw||!confirm('有道在特殊符号前返回了额外的反斜杠，本机没有一致的副本可供核对。\n'+label+
+                '\n是否按 Markdown 转义还原这些符号后继续同步？取消可保留两边原状。')){
       declinedRecovery=source.raw;
-      throw failure('format','星号还原尚未确认，已暂停同步。本机与云端均未覆盖。点「立即同步」可再次确认。');
+      throw failure('format','特殊符号还原尚未确认，已暂停同步。本机与云端均未覆盖。点「立即同步」可再次确认。');
     }
   }
   declinedRecovery=null;
