@@ -45,7 +45,10 @@ static class Cloud
         if(marks==null||marks.Count==0)return false;
         foreach(var field in marks){
             if(field.Key!="goal"&&field.Key!="run"&&field.Key!="detail")return false;
-            object[] ranges=field.Value as object[];
+            // New notes store each list as a JSON string so its square brackets
+            // can be written as Unicode escapes. Old notes used actual arrays.
+            string encoded=field.Value as string;
+            object[] ranges=(encoded==null?field.Value:JSON().DeserializeObject(encoded)) as object[];
             if(ranges==null||ranges.Length==0)return false;
             int length=Value(row,field.Key).Length,previousEnd=0;
             foreach(object item in ranges){
@@ -77,14 +80,21 @@ static class Cloud
             return true;
         }catch(Exception){return false;}
     }
-    // getNoteTextContent can return a Markdown-escaped star inside a JSON string.
-    // Consume existing JSON escapes in pairs. A literal backslash before a star
-    // is encoded as two backslashes and must never be removed.
+    // Youdao's Markdown editor can escape array brackets outside JSON strings
+    // and stars inside text columns. Consume existing JSON escapes in pairs.
+    // Only accept a repair if the entire document passes schema validation.
     static string ReadText(string raw){
-        if(String.IsNullOrWhiteSpace(raw)||raw.IndexOf(@"\*",StringComparison.Ordinal)<0)return raw;
+        if(String.IsNullOrWhiteSpace(raw)||raw.IndexOf('\\')<0)return raw;
         int copied=0;
         StringBuilder output=null;
         for(int i=0;i<raw.Length;i++){
+            if(raw[i]=='\\'&&i+1<raw.Length&&(raw[i+1]=='['||raw[i+1]==']')){
+                // Only marks can contain arrays in the accepted schema.
+                if(output==null)output=new StringBuilder(raw.Length);
+                output.Append(raw,copied,i-copied);
+                copied=++i;
+                continue;
+            }
             if(raw[i]!='"')continue;
             int p=i-1;
             while(p>=0&&Char.IsWhiteSpace(raw[p]))p--;

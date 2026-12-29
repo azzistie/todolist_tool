@@ -256,7 +256,7 @@ function readMarks(row,marks){
      Object.keys(marks).some(k=>!fields.some(([key])=>key===k)))throw Error('高亮栏目无效');
   for(const [k] of fields){
     if(!Object.hasOwn(marks,k))continue;
-    const runs=marks[k];
+    const runs=typeof marks[k]==='string'?JSON.parse(marks[k]):marks[k];
     if(!Array.isArray(runs)||!runs.length)throw Error('高亮列表无效');
     let prev=0;
     for(const run of runs){
@@ -366,9 +366,16 @@ function parseBackup(raw){
     return validateDays(doc.days);
   }
 
-  function encode(days) {
+  function encode(days, forNote=false) {
     const doc = { format: 'dayfold-v2', created: new Date().toISOString(), days: validateDays(days) };
-    // Escape Markdown punctuation in strings, never the brackets of a marks array.
+    // Markdown editors can turn [[...]] into \[\[...]], invalidating JSON.
+    // Stringify only the cloud runs so the escaping below also protects their
+    // brackets. Browser storage and exported backups retain the original arrays.
+    if(forNote){
+      for(const row of Object.values(doc.days)){
+        if(row.marks)for(const k of Object.keys(row.marks))row.marks[k]=JSON.stringify(row.marks[k]);
+      }
+    }
     // Consume escaped backslashes and quotes as pairs before toggling the string flag.
     let inside=false;
     return JSON.stringify(doc).replace(/\\["\\]|["<>&*!#_~|[\]\x60\u00a0\u2028\u2029]| {2,}/g, part => {
@@ -1143,10 +1150,13 @@ function previous(){
   return x===null?null:decodeCloud(x);
 }
 function checkRecovered(source,remote,local,base){
-  if(!source.raw)return;
+  if(!source.raw||!source.raw.includes('\\*'))return;
   // Decode a second interpretation, keeping each stray backslash literally,
   // to locate the affected cells without touching unrelated stars or escapes.
-  const literal=decodeCloud(source.raw.replace(/\\(.)/gs,(pair,c)=>c==='*'?'\\\\*':pair));
+  // The host validated the recovered document. Also undo structural bracket
+  // escapes in this alternate reading, leaving paired backslashes untouched.
+  const literal=decodeCloud(source.raw.replace(/\\(.)/gs,(pair,c)=>
+    c==='*'?'\\\\*':c==='['||c===']'?c:pair));
   const unknown=[];
   for(const [day,row] of Object.entries(remote)){
     for(const [k,label] of fields){
@@ -1273,7 +1283,7 @@ async function transaction(key,resolved){
   let confirmed=remote;
   if(!DayMerge.same(merged.days,remote)){
     showStatus('保存中','正在更新有道笔记，写入后将再次读取核对。');
-    const text=DayMerge.encode(merged.days);
+    const text=DayMerge.encode(merged.days,true);
     const reply=await request('write',{text,expected:result.raw??result.text});
     confirmed=decodeCloud(reply.text);
     if(!DayMerge.same(confirmed,merged.days))throw failure('verify','云端回读和本次提交不一致。已保留本机记录，稍后重新比对。');
