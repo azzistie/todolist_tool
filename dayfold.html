@@ -169,7 +169,7 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 #tipClose:hover{background:#78541212}
 #tipText{
   display:block;margin:14px 22px 0;width:calc(100% - 44px);height:min(330px,52dvh);
-  padding:0;border:none;outline:none;resize:none;font:inherit;line-height:30px;caret-color:var(--green);
+  padding:0;border:none;outline:none;resize:none;font:inherit;line-height:30px;tab-size:4;caret-color:var(--green);
   background:repeating-linear-gradient(transparent 0 29px,#eee9d8 29px 30px) local;
   scrollbar-width:thin;scrollbar-color:#ded5b7 transparent
 }
@@ -476,6 +476,45 @@ function parseBackup(raw){
   globalThis.DayMerge = Object.freeze({ decode, encode, merge, same });
 })();
 
+// Edits use the original textarea's UTF-16 offsets. A selection ending at
+// the start of the next line does not include that line.
+function indentEdit(text,start,end,key,shift){
+  const line=start?text.lastIndexOf('\n',start-1)+1:0;
+  if(key==='Enter'){
+    const prefix=text.slice(line,start).match(/^[\t \u00a0\u3000]*/)[0];
+    if(!prefix)return null; // Keep the browser's normal newline and undo behavior.
+    return {from:start,to:end,insert:'\n'+prefix};
+  }
+  if(!shift&&start===end)return {from:start,to:end,insert:'\t'};
+
+  const changes=[];
+  for(let pos=line;;){
+    if(shift){
+      const level=text.slice(pos,pos+4).match(/^(?:\t|[ \u00a0]{1,4}|\u3000{1,2})/);
+      if(level)changes.push({from:pos,to:pos+level[0].length,insert:''});
+    }else changes.push({from:pos,to:pos,insert:'\t'});
+    const next=text.indexOf('\n',pos)+1;
+    if(!next||next>=end)break;
+    pos=next;
+  }
+  if(!changes.length)return null;
+  const from=changes[0].from,to=changes.at(-1).to;
+  let insert='',cursor=from;
+  for(const edit of changes){
+    insert+=text.slice(cursor,edit.from)+edit.insert;
+    cursor=edit.to;
+  }
+  function mapOffset(offset){
+    let result=offset;
+    for(const edit of changes){
+      if(edit.from>offset)break;
+      result+=edit.insert.length-(Math.min(offset,edit.to)-edit.from);
+    }
+    return result;
+  }
+  return {from,to,insert,changes,selection:[mapOffset(start),mapOffset(end)]};
+}
+
 const $=id=>document.getElementById(id);
 const book=$('book');
 const tipKey='dayfold:tip',tipPanel=$('tipPanel'),tipText=$('tipText');
@@ -700,10 +739,55 @@ function editedMarks(runs,old,text,before,caret){
     while(start<limit&&old[start]===text[start])start++;
     while(end>start&&tail>start&&old[end-1]===text[tail-1]){end--;tail--}
   }
-  // Typing inside a run extends it. Typing next to its edge stays uncolored.
-  const inside=runs.find(([a,b])=>start===end?a<start&&start<b:a<=start&&end<=b);
-  return spliceMarks(runs,start,end,tail-start,inside?.[2]);
+  return replaceMarkedText(runs,start,end,tail-start);
 }
+// Typing inside a run extends it. Typing next to its edge stays uncolored.
+function replaceMarkedText(runs,start,end,length){
+  const inside=runs.find(([a,b])=>start===end?a<start&&start<b:a<=start&&end<=b);
+  return spliceMarks(runs,start,end,length,inside?.[2]);
+}
+// A block indent is one undo step, but only its line prefixes affect colors.
+function indentMarks(runs,edit){
+  if(!runs.length)return runs;
+  const changes=edit.changes??[edit];
+  for(let i=changes.length-1;i>=0;i--){
+    const {from,to,insert}=changes[i];
+    runs=replaceMarkedText(runs,from,to,insert.length);
+  }
+  return runs;
+}
+function applyIndent(area,edit){
+  const {from,to,insert,selection}=edit,direction=area.selectionDirection;
+  area.setSelectionRange(from,to);
+  // Native insertion keeps Ctrl+Z/Y working. Chromium can emit multiple
+  // input events for one multiline insertion, so publish one completed edit.
+  const skip=e=>e.stopImmediatePropagation();
+  area.addEventListener('input',skip,true);
+  try{
+    // In Chromium, inserting an empty string to outdent a blank line can
+    // discard the next typed replacement. Use a native deletion instead.
+    if(!document.execCommand?.(insert?'insertText':'delete',false,insert))
+      area.setRangeText(insert,from,to,'end');
+  }finally{area.removeEventListener('input',skip,true)}
+  if(selection)area.setSelectionRange(...selection,direction);
+  const input=new InputEvent('input',{bubbles:true,inputType:insert?'insertText':'deleteContentBackward',data:insert||null});
+  input.indentEdit=edit;
+  area.dispatchEvent(input);
+}
+let allowTabFrom=null;
+document.addEventListener('keydown',e=>{
+  const area=e.target,leave=allowTabFrom===area;
+  allowTabFrom=null;
+  if(e.defaultPrevented||e.isComposing||e.keyCode===229||e.altKey||e.ctrlKey||e.metaKey||
+     !area.matches?.('.editor textarea,#tipText')||area.readOnly||area.disabled)return;
+  // Esc then Tab still lets keyboard users leave a text editor.
+  if(e.key==='Escape'){allowTabFrom=area;return}
+  if(e.key!=='Enter'&&(e.key!=='Tab'||leave))return;
+  const edit=indentEdit(area.value,area.selectionStart,area.selectionEnd,e.key,e.shiftKey);
+  if(!edit&&e.key==='Enter')return;
+  e.preventDefault();
+  if(edit)applyIndent(area,edit);
+});
 // Textareas normalize imported Windows line breaks. Convert offsets for display
 // without rewriting an untouched backup or changing the cloud comparison.
 function editorCell(row,key){
@@ -806,7 +890,8 @@ function bindEdits(a,d,key,n){
     const type=event.inputType,history=type==='historyUndo'||type==='historyRedo';
     if(!history||!revert(type==='historyRedo',false)){
       const old=editorCell(r,key);
-      const marks=editedMarks(old.marks,old.text,a.value,before,a.selectionStart);
+      const marks=event.indentEdit?indentMarks(old.marks,event.indentEdit):
+        editedMarks(old.marks,old.text,a.value,before,a.selectionStart);
       if(!history&&old.text!==a.value)remember(old,false);
       apply({text:a.value,marks});
     }

@@ -13,6 +13,25 @@ const context = {};
 vm.runInNewContext(script.slice(0, script.indexOf('const $=id=>')), context);
 const { DayMerge } = context;
 
+// All three diary fields and the global tip use the same editing rules.
+function indent(text, start, end, key='Tab', shift=false) {
+  const edit=context.indentEdit(text,start,end,key,shift);
+  if(!edit)return null;
+  const {from,to,insert,selection}=edit,caret=from+insert.length;
+  return [text.slice(0,from)+insert+text.slice(to),...(selection??[caret,caret])];
+}
+assert.deepEqual(indent('',0,0),['\t',1,1]);
+assert.deepEqual(indent('前🐱后',3,3),['前🐱\t后',4,4]);
+assert.deepEqual(indent('A\n \t　目标',7,7,'Enter'),['A\n \t　目标\n \t　',11,11]);
+assert.deepEqual(indent('\t一二三',2,3,'Enter'),['\t一\n\t三',4,4]);
+assert.equal(indent('无缩进',3,3,'Enter'),null);
+assert.deepEqual(indent('甲\n乙\n丙',0,4),['\t甲\n\t乙\n丙',1,6]);
+assert.deepEqual(indent('\t甲\n\t乙\n丙',1,6,'Tab',true),['甲\n乙\n丙',0,4]);
+assert.deepEqual(indent('    甲\n　　乙',2,9,'Tab',true),['甲\n乙',0,3]);
+assert.deepEqual(indent('\n下一行',0,1),['\t\n下一行',1,2]);
+assert.equal(indent('无缩进',2,2,'Tab',true),null);
+console.log('PASS: Tab and Shift+Tab, block selections, Enter, full-width spaces and Unicode carets');
+
 const days = {'2026-01-01': {
   goal: 'literal \\[ and \\] and \\*', run: '任务 *', detail: '任'.repeat(50),
   marks: {detail: [[26,48,11]]}
