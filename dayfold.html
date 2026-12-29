@@ -73,7 +73,7 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 #colors #clearMark{gap:4px;padding:0 5px}
 #clearMark svg{width:16px}
 #colorHint{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);padding:6px 12px;background:#213c36;color:white;white-space:nowrap;font-size:.875rem;border-radius:6px;pointer-events:none}
-@media(max-width:980px){
+@media(max-width:1080px){
  header{flex-wrap:wrap}
  body header{height:auto;padding:7px 0}
  #colors{order:1;flex:0 0 100%;justify-content:center}
@@ -152,6 +152,42 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 #conflictBox label{display:flex;align-items:center;gap:5px;cursor:pointer}
 #conflictBox input{accent-color:var(--green)}
 @media(max-width:665px){#cloudBtn span{display:none}#cloudBtn{padding:0 6px}#cloudBtn[data-state=problem]{background:#fff1e2}}
+#tipBtn{gap:5px;font-weight:550;color:#795615;border:1px solid #ecdfb9;background:#fffaeb}
+#tipBtn:hover{background:#fff2cb}
+#tipBtn svg,#tipTitle svg{color:#a47216}
+#tipPanel{
+  width:min(540px,94vw);max-width:94vw;max-height:92dvh;padding:0;border-radius:14px;
+  border:1px solid #e9dfc1;color:var(--ink);background:#fffdf4;
+  box-shadow:0 16px 60px #202c2340
+}
+#tipPanel::backdrop{background:#18292238}
+#tipHead,#tipFoot,#tipTitle{display:flex;align-items:center;gap:9px}
+#tipHead{padding:13px 14px 13px 22px;background:#fff4cb;border-bottom:1px solid #eee3c3}
+#tipTitle{font-size:1.0625rem;color:#55431c}
+#tipTitle svg{width:20px;height:20px}
+#tipClose{margin-left:auto;color:#745f34}
+#tipClose:hover{background:#78541212}
+#tipText{
+  display:block;margin:14px 22px 0;width:calc(100% - 44px);height:min(330px,52dvh);
+  padding:0;border:none;outline:none;resize:none;font:inherit;line-height:30px;caret-color:var(--green);
+  background:repeating-linear-gradient(transparent 0 29px,#eee9d8 29px 30px) local;
+  scrollbar-width:thin;scrollbar-color:#ded5b7 transparent
+}
+#tipText::placeholder{color:#827961}
+#tipFoot{padding:14px 22px;color:#746d58;font-size:.8125rem}
+#tipState[data-error]{color:#a13c24}
+#tipCount{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+#tipDone{margin-left:5px;background:var(--green);color:white;padding:0 17px;font-size:.875rem}
+#tipDone:hover{background:#08644f}
+@media(max-width:560px){
+ #tipBtn{font-size:.875rem;min-height:31px;padding:0 7px;margin-right:3px}
+ #tipBtn svg{display:none}
+ #tipFoot{padding:12px 16px;gap:6px}
+}
+@media(max-width:380px){
+ #today,#fold,#tipBtn{padding:0 4px}
+ #cloudBtn{padding:0 4px}
+}
 </style>
 </head>
 <body>
@@ -179,6 +215,7 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
     <div id="colorHint" role="status" hidden>请先在编辑框里选中文字</div>
   </div>
   <div class="nav">
+    <button id="tipBtn" title="全局便签" aria-haspopup="dialog" aria-controls="tipPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9l-7 7Z M14 21v-5a2 2 0 0 1 2-2h5 M7.5 8h9 M7.5 12H12"/></svg>Tip</button>
     <button id="cloudBtn" title="连接有道"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18H6a4.5 4.5 0 0 1-.7-8.95 7 7 0 0 1 13.2 1.3A3.9 3.9 0 0 1 18 18H7Z"/></svg><span id="cloudText">连接有道</span></button>
     <button id="fold" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M9 4v16m6-16v16"/><path id="division" d="M3 12h18"/></svg><span id="mode">按周折叠</span></button>
     <button id="more" class="icon" title="更多" aria-label="更多选项" aria-controls="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
@@ -193,6 +230,18 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 <div id="notice" role="alert" hidden></div>
 <main id="book" aria-label="时间记录"></main>
 <input type="file" id="file" accept=".json,application/json" hidden>
+<dialog id="tipPanel" aria-labelledby="tipTitle">
+  <div id="tipHead">
+    <strong id="tipTitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9l-7 7Z M14 21v-5a2 2 0 0 1 2-2h5 M7.5 8h9 M7.5 12H12"/></svg>全局便签</strong>
+    <button id="tipClose" class="icon" title="关闭 (Esc)" aria-label="关闭便签"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+  </div>
+  <textarea id="tipText" aria-labelledby="tipTitle" placeholder="记下长期目标、常用信息或随时要看的提醒…" spellcheck="false" autofocus></textarea>
+  <div id="tipFoot">
+    <span id="tipState" role="status"></span>
+    <span id="tipCount"></span>
+    <button id="tipDone">完成</button>
+  </div>
+</dialog>
 <dialog id="cloudPanel" aria-labelledby="cloudTitle">
   <div class="cloudhead"><strong id="cloudTitle">有道云笔记</strong><button id="hideCloud" title="关闭" aria-label="关闭">×</button></div>
   <a target="_blank" rel="noopener noreferrer" href="https://note.youdao.com/web/#/file/E4922EE9EC414BC49D5AA8D7289E0292/markdown/WEBe1a18cfde6071e9ce2f0bfa06c6aa4b4/">打开有道同步笔记</a>
@@ -290,6 +339,7 @@ function readDay(r) {
 function parseBackup(raw){
   const input=JSON.parse(raw);
   if(!input || !['dayfold-v1','dayfold-v2'].includes(input.format) || !input.days || Array.isArray(input.days) || typeof input.days!=='object') throw Error('备份格式有误');
+  if(Object.hasOwn(input,'tip')&&typeof input.tip!=='string')throw Error('便签格式有误');
   const result=new Map();
   for(const [key,r] of Object.entries(input.days)){
     const n=fromISO(key);
@@ -297,7 +347,7 @@ function parseBackup(raw){
     const entry=readDay(r);
     if(hasContent(entry)) result.set(n,entry);
   }
-  return result;
+  return {days:result,tip:input.tip};
 }
 
 // Shared by the diary and its synchronizer. No browser or storage dependencies.
@@ -351,6 +401,12 @@ function parseBackup(raw){
     }
   }
 
+  // One note is shared by all dates. Older documents have no tip field.
+  function snapshot({days,tip=''}) {
+    if(typeof tip!=='string')reject('全局便签格式有误');
+    return {days:validateDays(days),tip};
+  }
+
   function decode(text) {
     if (typeof text !== 'string') reject('无法确认笔记正文');
     const raw = text.trim();
@@ -359,16 +415,18 @@ function parseBackup(raw){
     try { doc = JSON.parse(raw); }
     catch { reject('笔记正文不是完整的 todolist_tool JSON'); }
     if (!record(doc) || doc.format !== 'dayfold-v2' ||
-        Object.keys(doc).some(k => !['format', 'created', 'days'].includes(k)) ||
+        Object.keys(doc).some(k => !['format', 'created', 'days', 'tip'].includes(k)) ||
         (own(doc, 'created') && typeof doc.created !== 'string')) {
       reject('笔记格式不受支持或存在其他内容');
     }
     checkKeys(raw);
-    return validateDays(doc.days);
+    return snapshot(doc);
   }
 
-  function encode(days, forNote=false) {
-    const doc = { format: 'dayfold-v2', created: new Date().toISOString(), days: validateDays(days) };
+  function encode(data, forNote=false) {
+    const {days,tip}=snapshot(data);
+    const doc = { format: 'dayfold-v2', created: new Date().toISOString(), days };
+    if(tip!=='')doc.tip=tip;
     // Markdown editors can turn [[...]] into \[\[...]], invalidating JSON.
     // Stringify only the cloud runs so the escaping below also protects their
     // brackets. Browser storage and exported backups retain the original arrays.
@@ -389,30 +447,30 @@ function parseBackup(raw){
 
   function same(a, b) {
     if (a == null || b == null) return a === b;
-    return JSON.stringify(validateDays(a)) === JSON.stringify(validateDays(b));
+    return JSON.stringify(snapshot(a)) === JSON.stringify(snapshot(b));
   }
 
   function merge(base, local, remote) {
-    const prior = base === null ? {} : validateDays(base);
-    const here = validateDays(local), there = validateDays(remote);
-    const keys = new Set([...Object.keys(prior), ...Object.keys(here), ...Object.keys(there)]);
+    const prior = base === null ? {days:{},tip:''} : snapshot(base);
+    const here = snapshot(local), there = snapshot(remote);
+    const keys = new Set([...Object.keys(prior.days), ...Object.keys(here.days), ...Object.keys(there.days)]);
     const days = {}, conflicts = [];
+    function combine(date,field,oldValue,left,right){
+      if(sameCell(left,right)||sameCell(right,oldValue))return left;
+      if(sameCell(left,oldValue))return right;
+      conflicts.push({date,field,base:oldValue,local:left,remote:right});
+      return left;
+    }
+    const tip=combine(null,'tip',cell(prior,'tip'),cell(here,'tip'),cell(there,'tip')).text;
     for (const date of [...keys].sort()) {
       const row = {};
       for (const field of fields) {
-        const oldValue = cell(prior[date],field);
-        const left = cell(here[date],field);
-        const right = cell(there[date],field);
-        if (sameCell(left,right) || sameCell(right,oldValue)) putCell(row,field,left);
-        else if (sameCell(left,oldValue)) putCell(row,field,right);
-        else {
-          putCell(row,field,left);
-          conflicts.push({ date, field, base: oldValue, local: left, remote: right });
-        }
+        putCell(row,field,combine(date,field,cell(prior.days[date],field),
+          cell(here.days[date],field),cell(there.days[date],field)));
       }
-      if (fields.some(k => row[k] !== '') || (here[date] && there[date])) days[date] = row;
+      if (fields.some(k => row[k] !== '') || (here.days[date] && there.days[date])) days[date] = row;
     }
-    return { days, conflicts };
+    return { days, tip, conflicts };
   }
 
   globalThis.DayMerge = Object.freeze({ decode, encode, merge, same });
@@ -420,6 +478,8 @@ function parseBackup(raw){
 
 const $=id=>document.getElementById(id);
 const book=$('book');
+const tipKey='dayfold:tip',tipPanel=$('tipPanel'),tipText=$('tipText');
+let tip='',tipSaved=true;
 const prefix='dayfold:2:', oldPrefix='dayfold:1:', viewKey='dayfold:view', widthKey='dayfold:widths';
 const heightKey='dayfold:row-scales', rowScales=new Map();
 let rowSaved=true, rowTrack=null;
@@ -433,13 +493,14 @@ const el=(tag,cls='',text='')=>{
 function updateNotice(){
   const notice=$('notice');
   notice.textContent=unread.size?'部分旧记录无法读取，对应日期已锁定。':
-    (!storeOK||failed.size)?'本机未能保存，请先从右上角导出备份。':
+    (!storeOK||failed.size||!tipSaved)?'本机未能保存，请先从右上角导出备份。':
     (!layoutSaved||!rowSaved)?'部分尺寸设置仅在本次打开期间有效。':'';
   notice.hidden=!notice.textContent;
 }
 // The first edit of a v1 day writes a v2 record. Original lists stay untouched.
 function load(){
   try{
+    setTip(localStorage.getItem(tipKey)??'');
     folded=localStorage.getItem(viewKey)==='week';
     for(const p of [oldPrefix,prefix]){
       for(let i=0;i<localStorage.length;i++){
@@ -990,6 +1051,40 @@ function closePop(){
   $('calendar').hidden=true;$('menu').hidden=true;
   $('month').setAttribute('aria-expanded','false');$('more').setAttribute('aria-expanded','false');
 }
+function tipStatus(){
+  const state=$('tipState');
+  state.toggleAttribute('data-error',!tipSaved);
+  state.textContent=!tipSaved?'保存失败，请先复制内容':connected?'已存本机 · '+$('cloudText').textContent:'已保存到本机';
+}
+function setTip(text){
+  tip=text;
+  if(tipText.value!==text){
+    const start=tipText.selectionStart,end=tipText.selectionEnd;
+    tipText.value=text;
+    if(document.activeElement===tipText)tipText.setSelectionRange(start,end);
+  }
+  $('tipCount').textContent=Array.from(tipText.value).length+' 字';
+  tipStatus();
+}
+function saveTip(text){
+  try{
+    if(text==='')localStorage.removeItem(tipKey);
+    else localStorage.setItem(tipKey,text);
+    tipSaved=true;
+  }catch{tipSaved=false}
+  setTip(text);updateNotice();
+  if(!cloudApplying)changedLocally();
+}
+$('tipBtn').onclick=()=>{
+  closePop();tipStatus();tipPanel.showModal();
+};
+tipText.oninput=()=>saveTip(tipText.value);
+$('tipClose').onclick=$('tipDone').onclick=()=>tipPanel.close();
+tipPanel.addEventListener('click',e=>{
+  if(e.target!==tipPanel)return;
+  const r=tipPanel.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)tipPanel.close();
+});
 function togglePop(name,owner){
   const open=$(name).hidden;
   closePop();if(open){$(name).hidden=false;$(owner).setAttribute('aria-expanded','true')}
@@ -1037,8 +1132,9 @@ function download(text,type,name){
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 function backup(){
-  const days=Object.fromEntries(sorted().map(([n,r])=>[iso(n),r]));
-  return JSON.stringify({format:'dayfold-v2',created:new Date().toISOString(),days},null,2);
+  const doc={format:'dayfold-v2',created:new Date().toISOString(),days:Object.fromEntries(sorted().map(([n,r])=>[iso(n),r]))};
+  if(tip!=='')doc.tip=tip;
+  return JSON.stringify(doc,null,2);
 }
 $('backup').onclick=()=>download(backup(),'application/json','todolist_tool_备份_'+iso(now)+'.json');
 $('csv').onclick=()=>{
@@ -1052,12 +1148,16 @@ $('file').onchange=async()=>{
   const file=$('file').files[0];$('file').value='';if(!file)return;
   let data;
   try{data=parseBackup(await file.text())}catch{return alert('请选择从 todolist_tool 导出的完整 JSON 备份。已有记录未改变。')}
-  if(!data.size)return alert('该备份中没有记录。');
-  const overlap=[...data.keys()].filter(n=>entries.has(n)).length;
-  if(!confirm('导入 '+data.size+' 天记录？'+(overlap?'将覆盖 '+overlap+' 个日期的现有内容。':'')+'其他日期不受影响。'))return;
+  const {days}=data,hasTip=data.tip!==undefined;
+  if(!days.size&&!hasTip)return alert('该备份中没有记录。');
+  const overlap=[...days.keys()].filter(n=>entries.has(n)).length;
+  const items=[days.size&&days.size+' 天记录',hasTip&&'全局便签'].filter(Boolean).join('和');
+  if(!confirm('导入'+items+'？'+(overlap?'将覆盖 '+overlap+' 个日期的现有内容。':'')+
+     (hasTip&&tip&&tip!==data.tip?'将覆盖当前全局便签。':'')+'其他日期不受影响。'))return;
+  if(hasTip)saveTip(data.tip);
   let recent=firstDay;
-  for(const [n,r] of data){persist(n,r);recent=Math.max(recent,n)}
-  dataBounds();render(recent);
+  for(const [n,r] of days){persist(n,r);recent=Math.max(recent,n)}
+  if(days.size){dataBounds();render(recent)}
 };
 function midnight(){
   const n=localToday();if(n===now||book.contains(document.activeElement))return;
@@ -1066,6 +1166,10 @@ function midnight(){
 setInterval(midnight,30000);
 window.addEventListener('focus',midnight);
 window.addEventListener('storage',e=>{
+  if(e.key===tipKey&&e.storageArea===localStorage){
+    if(tipSaved)setTip(localStorage.getItem(tipKey)??'');
+    return;
+  }
   if(!e.key?.startsWith(prefix))return;
   const n=fromISO(e.key.slice(prefix.length));if(!Number.isFinite(n))return;
   try{
@@ -1088,7 +1192,7 @@ let connected=false,cloudBusy=false,cloudApplying=false,cloudDirty=false;
 let timer,again=false,retryMs=20000,review=null,lastCheck=0,ready=false;
 let declinedRecovery=null;
 const panel=$('cloudPanel');
-const localDays=()=>Object.fromEntries(sorted().map(([n,r])=>[iso(n),readDay(r)]));
+const localSnapshot=()=>({days:Object.fromEntries(sorted().map(([n,r])=>[iso(n),readDay(r)])),tip});
 function failure(code,message){return Object.assign(new Error(message),{code})}
 async function request(op,args={}){
   let result;
@@ -1108,6 +1212,7 @@ function showStatus(label,desc,kind=''){
   $('cloudBtn').title=connected&&!review?desc+'（Ctrl+S 立即同步）':desc;
   $('cloudBtn').setAttribute('aria-label',label);
   $('cloudDesc').textContent=desc;$('cloudDesc').className=kind==='problem'?'error':'';
+  if(tipPanel.open)tipStatus();
 }
 function controls(){
   $('authorization').hidden=connected;
@@ -1146,7 +1251,7 @@ function changedLocally(){
 function decodeCloud(raw){
   const x=DayMerge.decode(raw);
   if(x===null)throw failure('format','云端正文为空，为避免覆盖现有记录，已暂停写入。');
-  for(const date of Object.keys(x))if(!Number.isFinite(fromISO(date)))throw failure('format','云端包含超出可用范围的日期。');
+  for(const date of Object.keys(x.days))if(!Number.isFinite(fromISO(date)))throw failure('format','云端包含超出可用范围的日期。');
   return x;
 }
 function previous(){
@@ -1162,10 +1267,11 @@ function checkRecovered(source,remote,local,base){
   const literal=decodeCloud(source.raw.replace(/\\(.)/gs,(pair,c)=>
     c==='*'?'\\\\*':c==='['||c===']'?c:pair));
   const unknown=[];
-  for(const [day,row] of Object.entries(remote)){
+  if(remote.tip!==literal.tip&&remote.tip!==local.tip&&remote.tip!==base?.tip)unknown.push('全局便签');
+  for(const [day,row] of Object.entries(remote.days)){
     for(const [k,label] of fields){
-      if(row[k]===literal[day][k])continue;
-      if(row[k]!==local[day]?.[k]&&row[k]!==base?.[day]?.[k])unknown.push(day+' · '+label);
+      if(row[k]===literal.days[day][k])continue;
+      if(row[k]!==local.days[day]?.[k]&&row[k]!==base?.days[day]?.[k])unknown.push(day+' · '+label);
     }
   }
   if(unknown.length){
@@ -1179,12 +1285,12 @@ function checkRecovered(source,remote,local,base){
   declinedRecovery=null;
 }
 function checkStorage(){
-  if(!storeOK||failed.size||unread.size)throw failure('disk','有本机记录未能读写。请先导出备份，暂不更新云端。');
+  if(!storeOK||!tipSaved||failed.size||unread.size)throw failure('disk','有本机记录未能读写。请先导出备份，暂不更新云端。');
 }
 function withLock(job){
   return navigator.locks?.request ? navigator.locks.request('dayfold-youdao',job) : job();
 }
-function assertFreshTab(days){
+function assertFreshTab(snapshot){
   const actual={};
   for(let i=0;i<localStorage.length;i++){
     const key=localStorage.key(i);
@@ -1192,21 +1298,25 @@ function assertFreshTab(days){
     const date=key.slice(prefix.length);if(!Number.isFinite(fromISO(date)))continue;
     const row=readDay(JSON.parse(localStorage.getItem(key)));if(hasContent(row))actual[date]=row;
   }
-  if(!DayMerge.same(days,actual))throw failure('tab','另一个窗口也在编辑。请先导出备份并重新打开，避免覆盖。');
+  if(!DayMerge.same(snapshot,{days:actual,tip:localStorage.getItem(tipKey)??''}))
+    throw failure('tab','另一个窗口也在编辑。请先导出备份并重新打开，避免覆盖。');
 }
 function useCloud(start,confirmed){
   // Edits made after a request began always remain pending for the next pass.
-  const current=localDays();
+  const current=localSnapshot();
   assertFreshTab(current);
-  const combined=DayMerge.merge(start,current,confirmed).days;
-  const updates=new Set([...Object.keys(current),...Object.keys(combined)]);
+  const combined=DayMerge.merge(start,current,confirmed);
   if(!DayMerge.same(current,combined)){
     localStorage.setItem(savedBefore,DayMerge.encode(current));
     cloudApplying=true;
     try{
+      if(current.tip!==combined.tip)saveTip(combined.tip);
+      const updates=new Set([...Object.keys(current.days),...Object.keys(combined.days)]);
+      let daysChanged=false;
       for(const key of updates){
-        const old=current[key]||fresh(),next=combined[key]||fresh();
+        const old=current.days[key]||fresh(),next=combined.days[key]||fresh();
         if(fields.every(([k])=>sameCell(cell(old,k),cell(next,k))))continue;
+        daysChanged=true;
         const n=fromISO(key),node=dayNode(n);
         const row=node?.record??entries.get(n)??fresh();
         for(const [k] of fields){
@@ -1226,19 +1336,22 @@ function useCloud(start,confirmed){
         }
         persist(n,row);
       }
-      dataBounds();checkStorage();
-      if(!book.contains(document.activeElement))render(anchor,selected!=null);
+      checkStorage();
+      if(daysChanged){
+        dataBounds();
+        if(!book.contains(document.activeElement))render(anchor,selected!=null);
+      }
     }finally{cloudApplying=false}
   }
   localStorage.setItem(baseKey,DayMerge.encode(confirmed));
-  cloudDirty=!DayMerge.same(localDays(),confirmed);
+  cloudDirty=!DayMerge.same(localSnapshot(),confirmed);
   if(!cloudDirty)localStorage.removeItem(pendingKey);
   else{localStorage.setItem(pendingKey,'1');again=true}
 }
 function showConflict(){
   const c=review.conflicts[review.i],box=$('conflictBox');
-  const label=fields.find(([key])=>key===c.field)[1];
-  box.replaceChildren(el('strong','',c.date+' · '+label+'  ('+(review.i+1)+'/'+review.conflicts.length+')'));
+  const label=c.field==='tip'?'全局便签':c.date+' · '+fields.find(([key])=>key===c.field)[1];
+  box.replaceChildren(el('strong','',label+'  ('+(review.i+1)+'/'+review.conflicts.length+')'));
   for(const [key,name] of [['local','保留本机'],['remote','保留有道'],['both','两份都保留']]){
     if(key==='both'&&(!c.local.text||!c.remote.text))continue;
     const l=el('label'),input=el('input');
@@ -1250,7 +1363,7 @@ function showConflict(){
       box.append(preview);
     }
   }
-  showStatus('需要合并','同一格在两处被改过。确认前不会覆盖两边的记录。','problem');
+  showStatus('需要合并',(c.field==='tip'?'全局便签':'同一格')+'在两处被改过。确认前不会覆盖两边的记录。','problem');
   controls();
 }
 function choose(){
@@ -1263,8 +1376,11 @@ function choose(){
     value={text:c.local.text+'\n'+c.remote.text,
            marks:c.local.marks.concat(c.remote.marks.map(([a,b,s])=>[a+shift,b+shift,s]))};
   }
-  const row=r.days[c.date]??=fresh();
-  putCell(row,c.field,value);if(!hasContent(row))delete r.days[c.date];
+  if(c.field==='tip')r.tip=value.text;
+  else{
+    const row=r.days[c.date]??=fresh();
+    putCell(row,c.field,value);if(!hasContent(row))delete r.days[c.date];
+  }
   if(++r.i<r.conflicts.length)return showConflict();
   review=null;controls();sync('',r);
 }
@@ -1273,29 +1389,29 @@ async function transaction(key,resolved){
   const result=await request(key?'connect':'read',key?{key}:{});
   const remote=decodeCloud(result.text);
   connected=true;
-  const start=localDays(),base=previous();
+  const start=localSnapshot(),base=previous();
   assertFreshTab(start);
   checkRecovered(result,remote,start,base);
   const useChoice=resolved&&DayMerge.same(resolved.start,start)&&
     DayMerge.same(resolved.remote,remote)&&DayMerge.same(resolved.base,base);
-  const merged=useChoice?{days:resolved.days,conflicts:[]}:DayMerge.merge(base,start,remote);
+  const merged=useChoice?{days:resolved.days,tip:resolved.tip,conflicts:[]}:DayMerge.merge(base,start,remote);
   if(merged.conflicts.length){
     review={...merged,start,base,remote,i:0};
     showConflict();if(!book.contains(document.activeElement))openCloud();
     return;
   }
   let confirmed=remote;
-  if(!DayMerge.same(merged.days,remote)){
+  if(!DayMerge.same(merged,remote)){
     showStatus('保存中','正在更新有道笔记，写入后将再次读取核对。');
-    const text=DayMerge.encode(merged.days,true);
+    const text=DayMerge.encode(merged,true);
     const reply=await request('write',{text,expected:result.raw??result.text});
     confirmed=decodeCloud(reply.text);
-    if(!DayMerge.same(confirmed,merged.days))throw failure('verify','云端回读和本次提交不一致。已保留本机记录，稍后重新比对。');
+    if(!DayMerge.same(confirmed,merged))throw failure('verify','云端回读和本次提交不一致。已保留本机记录，稍后重新比对。');
   }
   useCloud(start,confirmed);
   retryMs=20000;lastCheck=Date.now();
   const when=new Date().toLocaleTimeString('zh-CN',{hour12:false});
-  showStatus(cloudDirty?'待同步':'已同步',cloudDirty?'还有新修改，正在等待下一次同步。':when+' 已核对有道云笔记，共 '+Object.keys(confirmed).length+' 天记录。');
+  showStatus(cloudDirty?'待同步':'已同步',cloudDirty?'还有新修改，正在等待下一次同步。':when+' 已核对有道云笔记，共 '+Object.keys(confirmed.days).length+' 天记录'+(confirmed.tip?'及全局便签':'')+'。');
 }
 async function sync(key='',resolved=null){
   if(cloudBusy){again=true;return}
@@ -1361,7 +1477,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 book.addEventListener('focusout',()=>{if(cloudDirty&&connected&&!cloudBusy)schedule(650)});
 window.addEventListener('beforeunload',e=>{
-  if(connected&&(cloudBusy||cloudDirty||review)){e.preventDefault();e.returnValue=''}
+  if(!tipSaved||connected&&(cloudBusy||cloudDirty||review)){e.preventDefault();e.returnValue=''}
 });
 async function checkSession(){
   if(!ready||cloudBusy)return;

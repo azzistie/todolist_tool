@@ -77,7 +77,10 @@ static class Cloud
             if(String.IsNullOrWhiteSpace(text))return false;
             Map doc=JSON().DeserializeObject(text) as Map;
             if(Value(doc,"format")!="dayfold-v2"||!doc.ContainsKey("days"))return false;
-            if(doc.Count!=2&&(doc.Count!=3||Value(doc,"created")==null))return false;
+            foreach(string key in doc.Keys){
+                if(key=="format"||key=="days")continue;
+                if((key!="created"&&key!="tip")||Value(doc,key)==null)return false;
+            }
             Map days=doc["days"] as Map;
             if(days==null)return false;
             DateTime when;
@@ -91,7 +94,7 @@ static class Cloud
         }catch(Exception){return false;}
     }
     // Youdao's Markdown editor can escape array brackets outside JSON strings
-    // and stars inside text columns. Consume existing JSON escapes in pairs.
+    // and stars inside text columns or the global tip. Consume JSON escapes in pairs.
     // Only accept a repair if the entire document passes schema validation.
     static string ReadText(string raw){
         if(String.IsNullOrWhiteSpace(raw)||raw.IndexOf('\\')<0)return raw;
@@ -112,7 +115,7 @@ static class Cloud
             if(p>=0&&raw[p]==':'){
                 p--;
                 while(p>=0&&Char.IsWhiteSpace(raw[p]))p--;
-                foreach(string name in new[]{"\"goal\"","\"run\"","\"detail\""}){
+                foreach(string name in new[]{"\"goal\"","\"run\"","\"detail\"","\"tip\""}){
                     if(p>=name.Length-1&&String.CompareOrdinal(raw,p-name.Length+1,name,0,name.Length)==0){
                         field=true;break;
                     }
@@ -136,7 +139,7 @@ static class Cloud
         if(String.IsNullOrWhiteSpace(raw))return Fail("format","有道返回了空正文，已暂停写入。请检查专用笔记是否被清空。");
         try{JSON().DeserializeObject(raw);}
         catch(Exception){return Fail("format","有道返回的正文无法解析为 JSON。已保留本机记录，未覆盖云端。");}
-        return Fail("format","有道返回的 JSON 与 todolist_tool 记录格式不符。请检查专用笔记中的日期、三栏内容和高亮，云端未覆盖。");
+        return Fail("format","有道返回的 JSON 与 todolist_tool 记录格式不符。请检查专用笔记中的全局便签、日期、三栏内容和高亮，云端未覆盖。");
     }
     static string Envelope(string raw,string text){
         // Send the unchanged source as the write precondition after recovery.

@@ -122,7 +122,7 @@ internal static class Host
             using(EventWaitHandle wake=new EventWaitHandle(false,EventResetMode.AutoReset,
                 @"Local\Dayfold.Youdao.38671."+sid,out first))
             using(EventWaitHandle modern=new EventWaitHandle(false,EventResetMode.ManualReset,
-                @"Local\Dayfold.Youdao.38671.v6."+sid,out firstModern))
+                @"Local\Dayfold.Youdao.38671.v7."+sid,out firstModern))
             {
                 // Older releases listen on the same port. Never silently open
                 // their obsolete page when the user starts the fixed binary.
@@ -130,7 +130,7 @@ internal static class Host
                     if(!firstModern){wake.Set();return;}
                     modern.Dispose();
                     wake.Dispose();
-                    MessageBox.Show("旧版程序仍在运行。请先确认旧版已同步，关闭旧版页面并退出旧版进程，再启动新版。旧版没有托盘图标时，可在任务管理器中结束旧版进程。","todolist_tool · 版本更新");
+                    MessageBox.Show("旧版程序仍在运行。请先确认旧版已同步，关闭旧版页面，右键单击系统托盘图标并选择「退出 todolist_tool」，再启动新版。旧版没有托盘图标时，可在任务管理器中结束旧版进程。","todolist_tool · 版本更新");
                     return;
                 }
                 LoadPage();

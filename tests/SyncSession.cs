@@ -53,6 +53,42 @@ static class SyncSession
                 throw new Exception(op + " returned incorrect connection state");
     }
 
+    static void CheckTip(string original)
+    {
+        // A legacy note gains a plain-text tip without changing any daily rows.
+        Map doc = Json.Deserialize<Map>(original);
+        doc["tip"] = "第一行\n* 目标 [1]，保留反斜杠 \\*";
+        string text = Json.Serialize(doc);
+        Request(new { op = "write", expected = original, text });
+        if ((string)Request(new { op = "read" })["text"] != text)
+            throw new Exception("Tip round trip changed the note");
+
+        // Recover a Markdown escape while keeping the exact source for conditional writes.
+        string escaped = text.Replace("* 目标", "\\* 目标");
+        Youdao.Note = escaped;
+        Map recovered = Request(new { op = "read" });
+        if ((string)recovered["raw"] != escaped || (string)recovered["text"] != text)
+            throw new Exception("Tip Markdown escape recovery failed");
+        doc["created"] = "2026-01-01T00:00:00Z";
+        doc["tip"] = "";
+        string cleared = Json.Serialize(doc);
+        Request(new { op = "write", expected = escaped, text = cleared });
+        if (Youdao.Note != cleared) throw new Exception("Clearing the tip failed");
+
+        foreach (object invalid in new object[] { null, 42, new string[0], new Map() }) {
+            doc["tip"] = invalid;
+            Request(new { op = "write", expected = cleared, text = Json.Serialize(doc) }, "format");
+        }
+        doc["tip"] = "valid";
+        doc["unexpected"] = "extra";
+        Request(new { op = "write", expected = cleared, text = Json.Serialize(doc) }, "format");
+        if (Youdao.Note != cleared) throw new Exception("Invalid data overwrote the note");
+        Youdao.Note = Json.Serialize(new { format = "dayfold-v2", days = new Map(), tip = 42 });
+        Request(new { op = "read" }, "format");
+        Youdao.Note = cleared;
+        Request(new { op = "write", expected = cleared, text = original });
+    }
+
     static void CheckLegacyCleanup()
     {
         string root = Path.Combine(Path.GetTempPath(), "todolist-legacy-" + Guid.NewGuid().ToString("N"));
@@ -109,6 +145,7 @@ static class SyncSession
         string text = "{\"format\":\"dayfold-v2\",\"days\":{\"2026-01-01\":{\"goal\":\"a\",\"run\":\"\",\"detail\":\"\"}}}";
         Request(new { op = "write", expected = original, text });
         if ((string)Request(new { op = "read" })["text"] != text) throw new Exception("Write failed");
+        CheckTip(text);
 
         Request(new { op = "logout" });
         CheckStatus(false);
