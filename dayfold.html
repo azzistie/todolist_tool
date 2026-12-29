@@ -1103,7 +1103,8 @@ async function request(op,args={}){
 }
 function showStatus(label,desc,kind=''){
   $('cloudBtn').dataset.state=kind;
-  $('cloudText').textContent=label;$('cloudBtn').title=desc;
+  $('cloudText').textContent=label;
+  $('cloudBtn').title=connected&&!review?desc+'（Ctrl+S 立即同步）':desc;
   $('cloudBtn').setAttribute('aria-label',label);
   $('cloudDesc').textContent=desc;$('cloudDesc').className=kind==='problem'?'error':'';
 }
@@ -1311,12 +1312,26 @@ async function sync(key='',resolved=null){
     if(again&&connected&&!review)schedule(1400);
   }
 }
-$('syncNow').onclick=()=>{
+async function manualSync(key=''){
   declinedRecovery=null;
+  await sync(key);
+  // A manual request should surface a conflict even while an editor has focus.
+  if(review&&!panel.open)openCloud();
+}
+document.addEventListener('keydown',e=>{
+  if(!e.ctrlKey||e.altKey||e.shiftKey||e.metaKey||
+     (e.key!=='s'&&e.key!=='S'&&e.code!=='KeyS'))return;
+  e.preventDefault();
+  if(e.repeat||e.isComposing||!ready||cloudBusy)return;
+  // Never submit a draft API key or confirm a conflict with a save shortcut.
+  if(!connected||review)return openCloud();
+  manualSync();
+});
+$('syncNow').onclick=()=>{
   if(review)return choose();
   const key=$('secret').value.trim();$('secret').value='';
   if(!connected&&!key){$('secret').focus();return showStatus('连接有道','请先粘贴 API Key。','problem')}
-  sync(connected?'':key);
+  manualSync(connected?'':key);
 };
 $('secret').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('syncNow').click()}};
 $('disconnect').onclick=async()=>{

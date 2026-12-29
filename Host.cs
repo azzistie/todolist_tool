@@ -69,7 +69,7 @@ internal static class Host
             using(EventWaitHandle wake=new EventWaitHandle(false,EventResetMode.AutoReset,
                 @"Local\Dayfold.Youdao.38671."+sid.Value,out first,acl))
             using(EventWaitHandle modern=new EventWaitHandle(false,EventResetMode.ManualReset,
-                @"Local\Dayfold.Youdao.38671.v4."+sid.Value,out firstModern,acl))
+                @"Local\Dayfold.Youdao.38671.v5."+sid.Value,out firstModern,acl))
             {
                 // Older releases listen on the same port. Never silently open
                 // their obsolete page when the user starts the fixed binary.
