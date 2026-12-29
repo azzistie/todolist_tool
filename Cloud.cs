@@ -1,8 +1,8 @@
 using System;
 using System.Net;
-using System.IO;
 using System.Text;
-using System.Security.Cryptography;
+using System.Security;
+using System.Runtime.InteropServices;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
 using System.Globalization;
@@ -12,12 +12,11 @@ using Map = System.Collections.Generic.Dictionary<string,object>;
 static class Cloud
 {
     // Never accept a destination from the browser or from an imported JSON file.
-    const string Note="WEBe1a18cfde6071e9ce2f0bfa06c6aa4b4";
-    static readonly string Dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DayfoldYoudao");
-    static readonly string Vault=Path.Combine(Dir,Note+".key");
-    static readonly byte[] Purpose=Encoding.UTF8.GetBytes("Dayfold/"+Note);
+    internal const string Note="WEBe1a18cfde6071e9ce2f0bfa06c6aa4b4";
     static readonly object Gate=new object();
-    static readonly Encoding Utf8=new UTF8Encoding(false,true);
+    // Status and ping only check for a session. All key access takes Gate.
+    static volatile SecureString session;
+    static int prompted;
     static Cloud(){ ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; }
     static JavaScriptSerializer JSON(){return new JavaScriptSerializer{MaxJsonLength=32*1024*1024,RecursionLimit=32};}
     static string Value(Map m, string k){
@@ -26,19 +25,30 @@ static class Cloud
     static string Fail(string code,string message){
         return JSON().Serialize(new{ok=false,code=code,message=message});
     }
-    static string ReadKey(){
-        if(!File.Exists(Vault))return null;
-        byte[] plain=ProtectedData.Unprotect(File.ReadAllBytes(Vault),Purpose,DataProtectionScope.CurrentUser);
-        try{return Utf8.GetString(plain);}finally{Array.Clear(plain,0,plain.Length);}
+    // The HTTP client requires a string for the header. Keep the long-lived
+    // copy in process memory and free the temporary BSTR on every request.
+    static string SessionKey(){
+        if(session==null)return null;
+        IntPtr p=Marshal.SecureStringToBSTR(session);
+        try{return Marshal.PtrToStringBSTR(p);}
+        finally{Marshal.ZeroFreeBSTR(p);}
     }
-    static void StoreKey(string key){
-        Directory.CreateDirectory(Dir);
-        byte[] plain=Utf8.GetBytes(key);
-        string path=Path.Combine(Dir,Guid.NewGuid().ToString("N")+".tmp");
-        try {
-            File.WriteAllBytes(path,ProtectedData.Protect(plain,Purpose,DataProtectionScope.CurrentUser));
-            if(File.Exists(Vault))File.Replace(path,Vault,null);else File.Move(path,Vault);
-        }finally{Array.Clear(plain,0,plain.Length);if(File.Exists(path))File.Delete(path);}
+    static void BeginSession(string key){
+        var next=new SecureString();
+        try{
+            foreach(char c in key)next.AppendChar(c);
+            next.MakeReadOnly();
+        }catch{next.Dispose();throw;}
+        var old=session;
+        session=next;
+        if(old!=null)old.Dispose();
+    }
+    internal static void ClearSession(){
+        lock(Gate){
+            var old=session;
+            session=null;
+            if(old!=null)old.Dispose();
+        }
     }
     // Textarea offsets and string.Length both count UTF-16 code units.
     static bool ValidMarks(Map row, Map marks){
@@ -136,17 +146,24 @@ static class Cloud
         return a!=null&&b!=null&&a.TrimEnd('\r','\n')==b.TrimEnd('\r','\n');
     }
     public static string Handle(string body){
+        SecureString used=null;
         try{
             var j=JSON();var req=j.DeserializeObject(body) as Map;
             string op=Value(req,"op");
-            if(op=="ping"||op=="status")return j.Serialize(new{ok=true,connected=File.Exists(Vault)});
+            if(op=="ping"||op=="status"){
+                bool connected=session!=null;
+                bool prompt=!connected&&op=="status"&&Interlocked.Exchange(ref prompted,1)==0;
+                return j.Serialize(new{ok=true,connected=connected,prompt=prompt});
+            }
             if(op!="connect"&&op!="read"&&op!="write"&&op!="logout")return Fail("action","无效操作。");
             lock(Gate){
                 if(op=="logout"){
-                    if(File.Exists(Vault))File.Delete(Vault);
+                    ClearSession();
                     return j.Serialize(new{ok=true,connected=false});
                 }
-                string key=op=="connect"?(Value(req,"key")??"").Trim():ReadKey();
+                if(op!="connect")used=session;
+                string key=op=="connect"?(Value(req,"key")??"").Trim():SessionKey();
+                req.Remove("key");
                 if(String.IsNullOrWhiteSpace(key))return Fail("auth","请先在本机连接有道云笔记。");
                 string expected=Value(req,"expected"),proposal=Value(req,"text");
                 if(op=="write"&&(!Valid(ReadText(expected))||!Valid(proposal)))return Fail("format","同步数据不完整，已取消写入。");
@@ -155,7 +172,7 @@ static class Cloud
                     string text=ReadText(current);
                     if(!Valid(text))return InvalidRead(current,false);
                     api.CheckWriteSchema(Note);
-                    if(op=="connect")StoreKey(key);
+                    if(op=="connect")BeginSession(key);
                     if(op!="write")return Envelope(current,text);
                     if(!SameSource(current,expected))return Fail("changed","有道笔记刚刚有变动，正在重新合并。");
                     api.Write(Note,proposal);
@@ -169,10 +186,14 @@ static class Cloud
                     return Envelope(actual,checkedText);
                 }
             }
-        }catch(Youdao.Failure ex){return Fail(ex.Code,ex.Message);}
-        catch(CryptographicException){return Fail("auth","当前 Windows 用户无法解锁本机授权，请重新连接。");}
-        catch(IOException){return Fail("disk","无法访问本机授权文件，请检查用户目录。");}
-        catch(UnauthorizedAccessException){return Fail("disk","没有权限读写本机授权，请检查用户目录。");}
+        }catch(Youdao.Failure ex){
+            // A failed replacement or a temporary network issue must not
+            // discard another tab's successful connection.
+            if(ex.Code=="auth"&&used!=null){
+                lock(Gate){if(ReferenceEquals(used,session))ClearSession();}
+            }
+            return Fail(ex.Code,ex.Message);
+        }
         catch(Exception){return Fail("other","同步未完成，已保留本机记录。请检查网络或重新连接。");}
     }
 }

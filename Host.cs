@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
-using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
@@ -27,10 +27,8 @@ internal static class Host
     static readonly string Origin="http://"+Authority;
     static readonly string PagePath="/"+RandomToken()+"/", Token=RandomToken(), Nonce=RandomToken();
     static readonly UTF8Encoding Utf8=new UTF8Encoding(false,true);
-    static readonly Stopwatch Clock=Stopwatch.StartNew();
     static byte[] page;
-    static long lastActivity;
-    static int connected, busy;
+    static int connected, busy, stopping;
 
     static string RandomToken()
     {
@@ -38,11 +36,66 @@ internal static class Host
         using(RandomNumberGenerator gen=RandomNumberGenerator.Create())gen.GetBytes(bytes);
         return BitConverter.ToString(bytes).Replace("-","");
     }
-    static void Touch(){Interlocked.Exchange(ref lastActivity,Clock.ElapsedMilliseconds);}
+    // Delete only the previous release's key for this note. Never load it.
+    internal static void RemoveLegacyKey(string localAppData)
+    {
+        if(String.IsNullOrEmpty(localAppData))throw new DirectoryNotFoundException();
+        string path=Path.Combine(localAppData,"DayfoldYoudao",Cloud.Note+".key");
+        try{File.Delete(path);}
+        catch(DirectoryNotFoundException){/* This account never used the old version. */}
+    }
     static void OpenPage()
     {
-        Touch();
-        Process.Start(new ProcessStartInfo(Origin+PagePath){UseShellExecute=true});
+        if(Volatile.Read(ref stopping)!=0)return;
+        try{Process.Start(new ProcessStartInfo(Origin+PagePath){UseShellExecute=true});}
+        catch(Exception)
+        {
+            MessageBox.Show("无法打开默认浏览器。请检查浏览器设置，然后双击托盘图标重试。","todolist_tool");
+        }
+    }
+    static void RunTray(EventWaitHandle wake, TcpListener server)
+    {
+        Application.EnableVisualStyles();
+        using(Stream image=Assembly.GetExecutingAssembly().GetManifestResourceStream("todolist_tool.ico"))
+        using(Icon icon=new Icon(image,SystemInformation.SmallIconSize))
+        using(var menu=new ContextMenuStrip())
+        using(var tray=new NotifyIcon())
+        using(var timer=new System.Windows.Forms.Timer{Interval=500})
+        {
+            var open=menu.Items.Add("打开时间记录",null,delegate {OpenPage();});
+            menu.Items.Add(new ToolStripSeparator());
+            var exit=menu.Items.Add("退出 todolist_tool");
+            tray.Icon=icon;
+            tray.Text="todolist_tool · 双击打开时间记录";
+            tray.ContextMenuStrip=menu;
+            tray.MouseDoubleClick+=delegate(object sender,MouseEventArgs e){
+                if(e.Button==MouseButtons.Left)OpenPage();
+            };
+            exit.Click+=delegate {
+                if(Interlocked.Exchange(ref stopping,1)!=0)return;
+                open.Enabled=exit.Enabled=false;
+                server.Stop();
+                // Let an in-flight API call finish before disposing its session.
+                if(Volatile.Read(ref busy)==0)Application.ExitThread();
+                else tray.Text="todolist_tool · 正在完成当前请求，随后退出";
+            };
+            timer.Tick+=delegate {
+                if(Volatile.Read(ref stopping)!=0){
+                    if(Volatile.Read(ref busy)==0)Application.ExitThread();
+                    return;
+                }
+                if(wake.WaitOne(0))OpenPage();
+            };
+            tray.Visible=true;
+            timer.Start();
+            try{
+                OpenPage();
+                Application.Run();
+            }finally{
+                timer.Stop();
+                tray.Visible=false;
+            }
+        }
     }
     static void LoadPage()
     {
@@ -61,15 +114,15 @@ internal static class Host
     {
         try
         {
-            SecurityIdentifier sid=WindowsIdentity.GetCurrent().User;
-            EventWaitHandleSecurity acl=new EventWaitHandleSecurity();
-            acl.SetAccessRuleProtection(true,false);
-            acl.AddAccessRule(new EventWaitHandleAccessRule(sid,EventWaitHandleRights.FullControl,AccessControlType.Allow));
+            // Keep these wake-only events local to this desktop session and
+            // user. The token's default ACL also works for restricted tokens.
+            string sid;
+            using(WindowsIdentity identity=WindowsIdentity.GetCurrent())sid=identity.User.Value;
             bool first,firstModern;
             using(EventWaitHandle wake=new EventWaitHandle(false,EventResetMode.AutoReset,
-                @"Local\Dayfold.Youdao.38671."+sid.Value,out first,acl))
+                @"Local\Dayfold.Youdao.38671."+sid,out first))
             using(EventWaitHandle modern=new EventWaitHandle(false,EventResetMode.ManualReset,
-                @"Local\Dayfold.Youdao.38671.v5."+sid.Value,out firstModern,acl))
+                @"Local\Dayfold.Youdao.38671.v6."+sid,out firstModern))
             {
                 // Older releases listen on the same port. Never silently open
                 // their obsolete page when the user starts the fixed binary.
@@ -77,7 +130,7 @@ internal static class Host
                     if(!firstModern){wake.Set();return;}
                     modern.Dispose();
                     wake.Dispose();
-                    MessageBox.Show("旧版程序仍在运行。请先在旧版右上角「…」导出备份，关闭旧版的所有页面，等约 8 分钟后再打开新版。也可以在关闭页面后，从任务管理器结束旧版进程。无需断开有道连接。","todolist_tool · 版本更新");
+                    MessageBox.Show("旧版程序仍在运行。请先确认旧版已同步，关闭旧版页面并退出旧版进程，再启动新版。旧版没有托盘图标时，可在任务管理器中结束旧版进程。","todolist_tool · 版本更新");
                     return;
                 }
                 LoadPage();
@@ -87,15 +140,18 @@ internal static class Host
                 server.Start(32);
                 try
                 {
-                    ThreadPool.QueueUserWorkItem(delegate {AcceptLoop(server);});
-                    OpenPage();
-                    while(true)
-                    {
-                        if(wake.WaitOne(1500))OpenPage();
-                        if(Volatile.Read(ref busy)==0&&Clock.ElapsedMilliseconds-Interlocked.Read(ref lastActivity)>=480000)break;
+                    try{RemoveLegacyKey(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));}
+                    catch(Exception){
+                        MessageBox.Show("未能删除旧版密钥文件。请检查文件权限后重启程序重试。\n%LOCALAPPDATA%\\DayfoldYoudao\\"+Cloud.Note+".key\n新版不会读取该文件或保存新密钥到磁盘。","todolist_tool · 清理旧密钥",MessageBoxButtons.OK,MessageBoxIcon.Warning);
                     }
+                    ThreadPool.QueueUserWorkItem(delegate {AcceptLoop(server);});
+                    RunTray(wake,server);
                 }
-                finally{server.Stop();}
+                finally{
+                    Interlocked.Exchange(ref stopping,1);
+                    server.Stop();
+                    Cloud.ClearSession();
+                }
             }
         }
         catch(SocketException)
@@ -177,7 +233,7 @@ internal static class Host
         {Fail(s,"400 Bad Request");return;}
         if(lines[0]=="GET "+PagePath+" HTTP/1.1")
         {
-            Touch();Send(s,"200 OK","text/html",page);return;
+            Send(s,"200 OK","text/html",page);return;
         }
         if(lines[0]!="POST /api HTTP/1.1"){Fail(s,"404 Not Found");return;}
         string secret,type,len;
@@ -191,24 +247,27 @@ internal static class Host
         {Fail(s,"400 Bad Request");return;}
         if(n>MaxBody){Fail(s,"413 Payload Too Large");return;}
         byte[] bytes=new byte[n];
-        int used=0;
-        while(used<n)
-        {
-            int got=s.Read(bytes,used,n-used);
-            if(got==0)throw new InvalidDataException();
-            used+=got;
-        }
-        string body=Utf8.GetString(bytes);
+        string body;
+        try{
+            int used=0;
+            while(used<n)
+            {
+                int got=s.Read(bytes,used,n-used);
+                if(got==0)throw new InvalidDataException();
+                used+=got;
+            }
+            body=Utf8.GetString(bytes);
+        }finally{Array.Clear(bytes,0,bytes.Length);}
         Interlocked.Increment(ref busy);
         try
         {
-            Touch();
+            if(Volatile.Read(ref stopping)!=0){Fail(s,"503 Service Unavailable");return;}
             byte[] result;
             try{result=Utf8.GetBytes(Cloud.Handle(body));}
             catch(Exception){Fail(s,"500 Internal Server Error");return;}
             Send(s,"200 OK","application/json",result);
         }
-        finally{Touch();Interlocked.Decrement(ref busy);}
+        finally{Interlocked.Decrement(ref busy);}
     }
     static void Fail(Stream s,string status)
     {

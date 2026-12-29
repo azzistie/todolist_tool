@@ -33,12 +33,15 @@ const bad = [escaped.replace('48,11', '99,11'), escaped.replace('goal', 'unknown
   wire.replace('48,11', '48,19'), escaped + 'extra'];
 const notes = [wire, local, original, escaped, both, ...bad];
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'todolist-sync-'));
-try {
-  const exe = path.join(tmp, 'SyncReader.exe');
+const exe = path.join(tmp, 'SyncReader.exe');
+const sessionExe = path.join(tmp, 'SyncSession.exe');
+function compile(output, ...files) {
   const csc = path.join(process.env.WINDIR, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
   execFileSync(csc, ['/nologo', '/codepage:65001', '/r:System.Web.Extensions.dll',
-    '/r:System.Security.dll', '/out:' + exe, 'Cloud.cs', 'Youdao.cs', path.join(__dirname, 'SyncReader.cs')],
-    {cwd:root, stdio:'inherit'});
+    '/r:System.Security.dll', '/out:' + output, 'Cloud.cs', ...files], {cwd:root, stdio:'inherit'});
+}
+try {
+  compile(exe, 'Youdao.cs', path.join(__dirname, 'SyncReader.cs'));
   const results = execFileSync(exe, {input:JSON.stringify(notes), encoding:'utf8'})
     .trim().split(/\r?\n/).map(line => JSON.parse(line));
   assert.equal(results.length, notes.length);
@@ -48,7 +51,18 @@ try {
     if (i === 3 || i === 4) assert.equal(result.text, original);
   }
   console.log('PASS: legacy arrays, Markdown escapes, cloud round trip, invalid notes');
+
+  // This executable uses an in-memory test double instead of the network client.
+  compile(sessionExe, '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll',
+    '/main:SyncSession', 'Host.cs', path.join(__dirname, 'SyncSession.cs'));
+  const before = fs.readdirSync(tmp).sort();
+  for (const args of [[], ['restart']]) {
+    execFileSync(sessionExe, args, {cwd:tmp, stdio:'inherit'});
+    assert.deepEqual(fs.readdirSync(tmp).sort(), before, 'session created a file');
+  }
+  console.log('PASS: legacy key deletion, memory-only auth, transient errors, logout, reconnect and process restart');
 } finally {
-  fs.rmSync(path.join(tmp, 'SyncReader.exe'), {force:true});
+  fs.rmSync(sessionExe, {force:true});
+  fs.rmSync(exe, {force:true});
   fs.rmdirSync(tmp);
 }

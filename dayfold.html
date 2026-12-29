@@ -199,9 +199,10 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
   <p id="cloudDesc" role="status"></p>
   <section id="authorization">
     <label for="secret">有道 API Key</label>
-    <input type="password" autocomplete="off" placeholder="只在本机填写" id="secret" spellcheck="false" maxlength="4096">
-    <p>用同一有道账号在<a href="https://mopen.163.com/" rel="noopener noreferrer" target="_blank">网易智能开发者平台</a>创建密钥。验证后由当前 Windows 用户加密保存。</p>
+    <input type="password" autocomplete="off" placeholder="粘贴 API Key，仅本次运行有效" id="secret" spellcheck="false" maxlength="4096">
+    <p>用同一有道账号在<a href="https://mopen.163.com/" rel="noopener noreferrer" target="_blank">网易智能开发者平台</a>创建密钥。程序只在内存中保留密钥。</p>
   </section>
+  <p>关闭浏览器后，双击系统托盘图标即可重新打开。退出程序或重启电脑后，需重新输入密钥。</p>
   <div id="conflictBox" hidden></div>
   <div class="cloudActions">
     <button id="disconnect" hidden>断开连接</button>
@@ -1124,7 +1125,9 @@ function openCloud(){
 }
 $('cloudBtn').onclick=openCloud;
 $('hideCloud').onclick=$('cancelSetup').onclick=()=>panel.close();
-panel.onclose=()=>{$('secret').value=''};
+function clearSecret(){$('secret').value=''}
+panel.onclose=clearSecret;
+window.addEventListener('pagehide',clearSecret);
 function schedule(ms=1800){
   clearTimeout(timer);if(!ready||!connected||review)return;
   timer=setTimeout(()=>sync(),ms);
@@ -1334,13 +1337,19 @@ $('syncNow').onclick=()=>{
   manualSync(connected?'':key);
 };
 $('secret').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('syncNow').click()}};
-$('disconnect').onclick=async()=>{
-  if(cloudBusy||!confirm('断开连接并清除本机保存的密钥？本机和有道中的记录都会保留。'))return;
+function disconnected(){
   clearTimeout(timer);
+  connected=false;review=null;again=false;declinedRecovery=null;
+  clearSecret();controls();
+  showStatus('连接有道','已断开连接。重新连接时会先比对两边的记录。');
+}
+$('disconnect').onclick=async()=>{
+  if(cloudBusy||!confirm('断开所有页面的有道连接并清除内存中的 API Key？本机和有道中的记录都会保留。'))return;
+  clearTimeout(timer);cloudBusy=true;controls();
   try{
-    await request('logout');connected=false;review=null;controls();
-    showStatus('连接有道','已断开连接。重新连接时会先比对两边的记录。');
+    await request('logout');disconnected();
   }catch(e){showStatus('请重试',e.message,'problem')}
+  finally{cloudBusy=false;controls()}
 };
 function resume(){
   if(connected&&!review&&!cloudBusy&&(cloudDirty||Date.now()-lastCheck>60000))schedule(480);
@@ -1354,21 +1363,27 @@ book.addEventListener('focusout',()=>{if(cloudDirty&&connected&&!cloudBusy)sched
 window.addEventListener('beforeunload',e=>{
   if(connected&&(cloudBusy||cloudDirty||review)){e.preventDefault();e.returnValue=''}
 });
-setInterval(async()=>{
+async function checkSession(){
+  if(!ready||cloudBusy)return;
+  const before=connected;
   try{
     const r=await request('ping');
-    if(connected&&!r.connected&&!cloudBusy){connected=false;showStatus('连接有道','本机授权已断开。');controls()}
+    if(cloudBusy||before!==connected||r.connected===connected)return;
+    if(!r.connected)return disconnected();
+    clearSecret();connected=true;controls();await sync();
   }catch(e){showStatus('服务未连接',e.message,'problem')}
-},30000);
+}
+setInterval(checkSession,30000);
 async function startCloud(){
   try{
-    connected=(await request('status')).connected;ready=true;
+    const status=await request('status');
+    connected=status.connected;ready=true;
     cloudDirty=!!localStorage.getItem(pendingKey);
     controls();
     if(connected)await sync();
     else{
-      showStatus('连接有道','首次连接会先读取专用笔记。旧版数据可通过右上角「…」导入 JSON 备份。');
-      if(!localStorage.getItem('dayfold:welcome')){localStorage.setItem('dayfold:welcome','1');openCloud()}
+      showStatus('连接有道','连接后会先读取专用笔记，再比对本机和有道的记录。');
+      if(status.prompt)openCloud();
     }
   }catch(e){ready=true;showStatus('服务未连接',e.message,'problem')}
 }
