@@ -79,6 +79,48 @@ assert.equal(invalidTimes.total,0);
 assert.equal(invalidTimes.skipped,4);
 console.log('PASS: timing intervals, grouped items, continuation lines, gaps, cross-midnight and invalid timestamps');
 
+// Manual grouping is a second view. Keep source timing and all notes intact.
+const {readTimeGroups,groupTimeItems,timeGroupName}=context;
+const picked=new Set(['梳理接口','阅读','调试']);
+assert.equal(timeGroupName(picked,new Set()),'梳理接口、阅读、调试');
+picked.delete('阅读');
+assert.equal(timeGroupName(picked,new Set()),'梳理接口、调试');
+picked.add('阅读');
+assert.equal(timeGroupName(picked,new Set()),'梳理接口、调试、阅读');
+assert.equal(timeGroupName(picked,new Set(['梳理接口、调试、阅读','梳理接口、调试、阅读（2）'])),'梳理接口、调试、阅读（3）');
+const longName='分析'.repeat(40);
+assert.equal(timeGroupName([longName,'<测试> & 验证'],new Set()),longName+'、<测试> & 验证');
+const groupRules=[
+  {name:'学习 & <实践>',members:['阅读','调试']},
+  {name:'其他',members:['返回','讨论']}
+];
+const rules=readTimeGroups(JSON.stringify(groupRules));
+const originalStats=JSON.stringify(stats);
+const grouped=groupTimeItems(stats.items,rules);
+assert.equal(grouped.length,stats.items.length-2);
+assert.equal(grouped[0].name,'其他');
+assert.equal(durationText(grouped[0].seconds),'02:44:09');
+const learning=grouped.find(item=>item.name==='学习 & <实践>');
+assert.equal(durationText(learning.seconds),'00:58:06');
+assert.equal(learning.members.find(x=>x.name==='阅读').parts[1].note,'第二段的备注');
+assert.equal(groupTimeItems(morning.items,rules).find(x=>x.name==='其他').seconds,358);
+for(const source of [stats,morning,timeBreakdown(checklist.replace('11:20:59','11:18:00'))]){
+  const view=groupTimeItems(source.items,rules);
+  assert.equal(view.reduce((sum,x)=>sum+x.seconds,0),source.total);
+  const originalItems=view.flatMap(x=>x.members??[x]);
+  assert.equal(originalItems.length,source.items.length);
+  assert(source.items.every(x=>originalItems.includes(x)));
+}
+assert.equal(JSON.stringify(stats),originalStats);
+assert.equal(JSON.stringify(groupTimeItems(stats.items,readTimeGroups(null))),JSON.stringify(stats.items));
+assert.equal(JSON.stringify(rules),JSON.stringify(groupRules));
+for(const badGroup of [
+  {},[null],[{name:'',members:['阅读','调试']}],[{name:'无效',members:['阅读']}],
+  [{name:'无效',members:['阅读','阅读']}],[...groupRules,{name:'重复',members:['阅读','计划']}],
+  [...groupRules,{name:'其他',members:['整理','总结']}]
+])assert.throws(()=>readTimeGroups(JSON.stringify(badGroup)));
+console.log('PASS: manual comparison, independent groups, duration conservation and safe group validation');
+
 const days = {'2026-01-01': {
   goal: 'literal \\[ and \\] and \\*', run: '任务 *', detail: '任'.repeat(50),
   marks: {detail: [[26,48,11]]}

@@ -228,17 +228,17 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 .statsDateNav time{min-width:125px;text-align:center;font-weight:600}
 .statsBody{display:grid;grid-template-columns:42% minmax(0,1fr);align-items:center;padding:20px 24px 22px 0}
 .statsFigure{position:relative;width:min(83%,272px);aspect-ratio:1;margin:0 auto}
-#statsPie{display:block;width:100%;height:100%;overflow:visible}
-#statsPie circle{cursor:pointer;transition:opacity .12s}
-#statsPie.hovering circle:not(.lit){opacity:.42}
+.statsFigure svg{display:block;width:100%;height:100%;overflow:visible}
+.statsFigure circle{cursor:pointer;transition:opacity .12s}
+#statsBody.hovering circle:not(.lit){opacity:.42}
 .statsCopy{position:absolute;inset:0;pointer-events:none;justify-content:center;flex-direction:column;gap:3px;color:var(--muted)}
-#statsTotal{font-size:1.75rem;color:var(--ink);font-weight:650;line-height:1.3;letter-spacing:-.02em}
-#statsCount{font-size:.8125rem}
+.statsCopy strong{font-size:1.75rem;color:var(--ink);font-weight:650;line-height:1.3;letter-spacing:-.02em}
+.statsCopy span:last-child{font-size:.8125rem}
 .statsRows{min-width:0}
 .statsGrid{display:grid;grid-template-columns:10px minmax(0,1fr) 75px 56px 12px;gap:8px;align-items:center;text-align:right;padding:0 10px}
 .statsColumns{height:34px;color:var(--muted);font-size:.8rem;border-bottom:1px solid var(--line)}
-#statsItemsLabel{grid-column:1/3;text-align:left}
-#statsList{max-height:clamp(190px,92dvh - 218px,430px);overflow:auto;scrollbar-width:thin;scrollbar-color:#c6cfcd transparent}
+.statsColumns span:first-child{grid-column:1/3;text-align:left}
+.statList{max-height:clamp(190px,92dvh - 218px,430px);overflow:auto;scrollbar-width:thin;scrollbar-color:#c6cfcd transparent}
 .statItem{scroll-margin-top:4px}
 .statItem+.statItem{border-top:1px solid #edf1ef}
 .statButton{width:100%;min-height:45px;font-size:.875rem;padding-block:9px;white-space:normal}
@@ -271,10 +271,10 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
  .statsHead strong{font-size:1rem}
  .statsBody{display:block;padding:16px 12px}
  .statsFigure{width:184px;margin-bottom:12px}
- #statsTotal{font-size:1.22rem}
+ .statsCopy strong{font-size:1.22rem}
  .statsCopy{font-size:.75rem;gap:1px}
- #statsCount{font-size:.72rem}
- #statsList{max-height:none}
+ .statsCopy span:last-child{font-size:.72rem}
+ .statList{max-height:none}
  .statItem{scroll-margin-top:60px}
  .statsFoot{padding:12px 16px}
  .statsGrid{grid-template-columns:9px minmax(0,1fr) 64px 46px 10px;gap:6px;font-size:.8125rem;padding-inline:5px}
@@ -288,6 +288,67 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
  .statParts{padding-left:20px}
  #statsEmpty{padding:24px 10px}
  #statsExample{padding:9px;font-size:.75rem}
+}
+#statsMerge,#statsView,#mergeBar button,.editGroup{font-size:.825rem;font-weight:550}
+#statsView{border:1px solid var(--line);color:#36544b}
+#statsMerge,.editGroup{color:var(--green);background:#eff8f5;border:1px solid #cde6de}
+#statsMerge:hover,.editGroup:hover{background:#e2f3ec}
+#statsMerge svg{width:16px;height:16px}
+#mergeBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 20px;background:#f6faf9;border-bottom:1px solid var(--line)}
+#mergeBar input,#mergeBar select{font:inherit;border:1px solid #c6d7d2;color:inherit;background:white;padding:6px 9px;min-width:0;border-radius:6px;height:35px}
+#mergeBar select{max-width:min(160px,100%)}
+#mergeName{flex:1 1 145px}
+#mergeCount{font-size:.8125rem;font-variant-numeric:tabular-nums;color:var(--green);margin-right:auto}
+#mergeApply{background:var(--green);color:white;padding-inline:14px}
+#mergeRemove{color:#a24b2c}
+#mergeAlert{padding:8px 20px;background:#fff7ed;color:#923d19;overflow-wrap:anywhere}
+.statPick{display:flex;align-items:center;gap:2px}
+.statPick input{width:16px;height:16px;flex:none;accent-color:var(--green);margin:0 4px;cursor:pointer}
+.statPick input:disabled{cursor:default}
+.statPick .statButton{min-width:0;flex:1}
+.statPick:has(:checked){background:#e9f6f0;border-radius:6px}
+.statPick:has(:disabled) .statButton{color:var(--muted)}
+.statMember{display:flex;gap:8px;justify-content:space-between;align-items:baseline;margin-top:7px;font-weight:600}
+.statMember .statShare{flex:none;font-weight:400}
+.editGroup{min-height:28px;margin:7px 0 2px}
+#statsPanel.comparing{width:982px}
+.comparing .statsBody{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px 40px;padding:16px 24px 20px;position:relative}
+.comparing .statsBody:before{content:"";position:absolute;inset:16px 50% 16px auto;border-left:1px solid var(--line)}
+.comparing .statsFigure{width:clamp(164px,26dvh,222px)}
+.comparing .statsCopy strong{font-size:1.34rem}
+.comparing .statsCopy span{font-size:.75rem}
+.comparing .statList{max-height:clamp(150px,63dvh - 212px,370px)}
+.comparing .statsColumns span:first-child{font-weight:600;color:var(--ink)}
+.comparing #mergedRows .statsColumns span:first-child{color:var(--green)}
+@media(max-width:820px){
+ .comparing .statsBody{gap:12px 20px;padding-inline:13px}
+ .comparing .statsGrid{grid-template-columns:9px minmax(0,1fr) 64px 46px 10px;gap:6px;font-size:.8125rem;padding-inline:5px}
+}
+@media(max-width:700px){
+ #statsPanel.comparing{width:540px}
+ .comparing .statsBody{display:grid;gap:12px 6px;padding:16px 10px}
+ .comparing .statsBody:before{display:none}
+ .comparing .statsFigure{width:min(100%,190px);margin-bottom:0}
+ .comparing .statsRows{grid-column:1/-1}
+ .comparing .statList{max-height:245px}
+ #mergeBar{padding:10px;gap:6px}
+ #mergeBar select{max-width:42%}
+ #mergeCount{flex-basis:100%;order:1}
+ #mergeCancel{margin-left:auto}
+ #statsMerge,#statsView{padding:0 7px}
+ #statsMerge svg{display:none}
+ .statsHead:has(#statsView:not([hidden])){flex-wrap:wrap}
+ .statsHead:has(#statsView:not([hidden])) strong{margin-right:auto}
+ .statsHead:has(#statsView:not([hidden])) .statsDateNav{order:1;flex-basis:100%;justify-content:space-between}
+}
+@media(max-width:455px){
+ .statsHead{flex-wrap:wrap;gap:5px}
+ .statsHead strong{margin-right:auto}
+ .statsDateNav{order:1;flex-basis:100%;justify-content:space-between}
+ .comparing .statsCopy strong{font-size:clamp(.9rem,4.6vw,1.15rem)}
+ .comparing .statsCopy span{font-size:.69rem}
+ #mergeName{flex-basis:52%}
+ .statItem{scroll-margin-top:100px}
 }
 </style>
 </head>
@@ -338,6 +399,8 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 <dialog id="statsPanel" aria-labelledby="statsTitle">
   <div class="statsHead">
     <strong id="statsTitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a9 9 0 1 0 11 11H10z M14 2v8h8a9 9 0 0 0-8-8Z"/></svg>耗时统计</strong>
+    <button id="statsMerge" aria-controls="mergeBar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-3c0-4 7-4 7-9V3m7 17v-3c0-4-7-4-7-9M8 7l4-4 4 4"/></svg>合并事项</button>
+    <button id="statsView" aria-controls="statsBody" hidden>查看对比</button>
     <div class="statsDateNav">
       <button class="icon" id="statsPrev" aria-label="查看前一天统计"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
       <time id="statsDate" aria-live="polite"></time>
@@ -345,14 +408,31 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
     </div>
     <button class="icon" id="statsClose" title="关闭 (Esc)" aria-label="关闭统计" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
   </div>
+  <div id="mergeBar" role="group" aria-label="合并统计事项" hidden>
+    <select id="mergeMode" aria-label="新建或编辑分组"></select>
+    <input id="mergeName" aria-label="合并后的名称，可选填" autocomplete="off" placeholder="勾选后自动命名，可修改">
+    <span id="mergeCount" aria-live="polite"></span>
+    <button id="mergeRemove" hidden>拆分</button>
+    <button id="mergeCancel">取消</button>
+    <button id="mergeApply" disabled>确认合并</button>
+  </div>
+  <div id="mergeAlert" role="alert" hidden></div>
   <div id="statsBody" class="statsBody">
     <div class="statsFigure">
       <svg id="statsPie" viewBox="0 0 260 260" stroke="none" aria-hidden="true"></svg>
-      <div class="statsCopy" aria-live="polite"><span>总耗时</span><strong id="statsTotal"></strong><span id="statsCount"></span></div>
+      <div class="statsCopy" aria-live="polite"><span id="statsCaption">总耗时</span><strong id="statsTotal"></strong><span id="statsCount"></span></div>
+    </div>
+    <div class="statsFigure" id="mergedFigure" hidden>
+      <svg id="mergedPie" viewBox="0 0 260 260" stroke="none" aria-hidden="true"></svg>
+      <div class="statsCopy"><span>合并后</span><strong id="mergedTotal"></strong><span id="mergedCount"></span></div>
     </div>
     <div class="statsRows">
       <div class="statsColumns statsGrid"><span id="statsItemsLabel"></span><span>耗时</span><span>占比</span></div>
-      <div id="statsList"></div>
+      <div id="statsList" class="statList"></div>
+    </div>
+    <div class="statsRows" id="mergedRows" hidden>
+      <div class="statsColumns statsGrid"><span id="mergedLabel"></span><span>耗时</span><span>占比</span></div>
+      <div id="mergedList" class="statList"></div>
     </div>
   </div>
   <div id="statsEmpty" hidden>
@@ -361,7 +441,7 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
     <div id="statsExample"></div>
   </div>
   <div class="statsFoot">
-    <span>详细清单的首个时间戳为起点，每段时间计入结束时的事项。</span>
+    <span id="statsHelp">详细清单的首个时间戳为起点，每段时间计入结束时的事项。</span>
     <label id="statsBreak" title="勾选后，空行之后的第一个时间戳只作为新起点"><input type="checkbox" id="statsSplit">空行后重新计时</label>
     <span id="statsWarning" hidden></span>
   </div>
@@ -770,6 +850,46 @@ function timeBreakdown(text,splitOnBlank=false){
   }
   return {total,stamps,skipped,hasBreak,count:segments.length,
           items:[...groups.values()].sort((a,b)=>b.seconds-a.seconds)};
+}
+
+// A group stores names, never durations or copies of notes. After an edit or
+// a change of the blank-line filter, partition the current items again.
+function readTimeGroups(raw){
+  if(raw===null)return [];
+  const groups=JSON.parse(raw),labels=new Set(),assigned=new Set();
+  if(!Array.isArray(groups))throw Error('分组列表无效');
+  for(const group of groups){
+    if(typeof group?.name!=='string'||!group.name.trim()||labels.has(group.name)||
+       !Array.isArray(group.members)||group.members.length<2)throw Error('统计分组无效');
+    labels.add(group.name);
+    for(const name of group.members){
+      if(typeof name!=='string'||!name||assigned.has(name))throw Error('统计事项重复或无效');
+      assigned.add(name);
+    }
+  }
+  return groups;
+}
+function timeGroupName(names,reserved){
+  const base=[...names].join('、');
+  let title=base;
+  for(let n=2;reserved.has(title);n++)title=base+'（'+n+'）';
+  return title;
+}
+function groupTimeItems(items,groups){
+  const owner=new Map(),buckets=new Map(),result=[];
+  groups.forEach((group,i)=>group.members.forEach(name=>owner.set(name,i)));
+  for(const item of items){
+    const index=owner.get(item.name);
+    if(index===undefined){result.push(item);continue}
+    if(!buckets.has(index)){
+      const group={index,name:groups[index].name,seconds:0,members:[]};
+      buckets.set(index,group);result.push(group);
+    }
+    const group=buckets.get(index);
+    group.seconds+=item.seconds;
+    group.members.push(item);
+  }
+  return result.sort((a,b)=>b.seconds-a.seconds);
 }
 
 const $=id=>document.getElementById(id);
@@ -1472,12 +1592,110 @@ function closePop(){
 // or display choices to the saved diary or to the Youdao document.
 const statsPanel=$('statsPanel'),statsList=$('statsList'),statsPie=$('statsPie');
 const statColors=['#148370','#5b83ce','#e8a549','#9775bf','#df7771','#49a9bb','#788e45','#bd709a','#65848d','#bf793f'];
-let statsDay;
+const statsHelp=$('statsHelp').textContent;
+const groupKey=()=> 'dayfold:stats-groups:'+iso(statsDay);
+let statsDay,statsData,statGroups=[],mergeDraft=null,originalOnly=false;
+// Viewing the original chart never removes or rewrites the saved groups.
+function setOriginalOnly(value){
+  originalOnly=value;
+  try{
+    if(value)localStorage.setItem(groupKey()+':view','single');
+    else localStorage.removeItem(groupKey()+':view');
+  }catch{mergeAlert('本次切换已生效，但浏览器无法记住视图设置。')}
+}
+function mergeAlert(message=''){
+  $('mergeAlert').textContent=message;
+  $('mergeAlert').hidden=!message;
+}
+function loadTimeGroups(){
+  mergeDraft=null;
+  mergeAlert();
+  originalOnly=false;
+  try{
+    statGroups=readTimeGroups(localStorage.getItem(groupKey()));
+    originalOnly=localStorage.getItem(groupKey()+':view')==='single';
+  }
+  catch{statGroups=[];mergeAlert('本机分组读取失败，已保留原始统计。')}
+}
+function startMerge(index){
+  const group=statGroups[index],taken=new Map();
+  statGroups.forEach((g,i)=>{
+    if(i!==index)for(const name of g.members)taken.set(name,g.name);
+  });
+  mergeDraft={index,names:new Set(group?.members),taken,autoName:''};
+  const mode=$('mergeMode');
+  mode.hidden=!statGroups.length;
+  mode.replaceChildren(new Option('新建分组','-1'),...statGroups.map((g,i)=>new Option('编辑 · '+g.name,String(i))));
+  mode.value=String(index);
+  $('mergeName').value=group?.name??'';
+  $('mergeApply').textContent=group?'保存修改':'确认合并';
+  $('mergeRemove').hidden=!group;
+  mergeAlert();
+  renderStats();
+}
+function updateSelection(){
+  const {names,index}=mergeDraft;
+  const chosen=statsData.items.filter(item=>names.has(item.name));
+  const seconds=chosen.reduce((n,item)=>n+item.seconds,0);
+  const reserved=new Set(statGroups.filter((g,i)=>i!==index).map(g=>g.name));
+  for(const item of statsData.items)if(!names.has(item.name))reserved.add(item.name);
+  const input=$('mergeName'),autoName=timeGroupName(names,reserved);
+  // Follow selection order until the user supplies a custom title.
+  if(input.value===mergeDraft.autoName||(!input.value.trim()&&document.activeElement!==input))
+    input.value=autoName;
+  mergeDraft.autoName=autoName;
+  mergeDraft.title=input.value.trim()||autoName;
+  const duplicate=reserved.has(mergeDraft.title);
+  $('mergeCount').textContent=duplicate?'名称已使用，请换一个名称':
+    '已选 '+chosen.length+' 项 · '+durationText(seconds);
+  $('mergeApply').disabled=duplicate||chosen.length<2;
+}
+function saveTimeGroup(remove=false){
+  if(!mergeDraft||(!remove&&$('mergeApply').disabled))return;
+  const {index,names}=mergeDraft;
+  const next=statGroups.slice();
+  if(remove)next.splice(index,1);
+  else next[index<0?next.length:index]={name:mergeDraft.title,members:[...names]};
+  try{
+    const key=groupKey();
+    if(next.length)localStorage.setItem(key,JSON.stringify(next));
+    else localStorage.removeItem(key);
+  }catch{mergeAlert('本机无法保存分组，请检查浏览器存储空间。');return}
+  statGroups=next;mergeDraft=null;
+  mergeAlert();
+  if(!remove||!next.length)setOriginalOnly(false);
+  renderStats();
+}
+$('statsView').onclick=()=>{setOriginalOnly(!originalOnly);renderStats()};
+$('statsMerge').onclick=()=>{
+  const taken=new Set(statGroups.flatMap(g=>g.members));
+  const free=statsData.items.filter(item=>!taken.has(item.name)).length;
+  startMerge(free>=2||!statGroups.length?-1:0);
+};
+$('mergeMode').onchange=e=>startMerge(Number(e.target.value));
+$('mergeCancel').onclick=()=>{mergeDraft=null;mergeAlert();renderStats()};
+$('mergeApply').onclick=()=>saveTimeGroup();
+$('mergeRemove').onclick=()=>saveTimeGroup(true);
+$('mergeName').oninput=updateSelection;
+$('mergeName').onkeydown=e=>{
+  if(e.key==='Enter'&&!e.isComposing){e.preventDefault();saveTimeGroup()}
+};
 function statRange(start,end){
   return start.slice(0,10)===end.slice(0,10)?start.slice(11)+' – '+end.slice(11):start+' – '+end;
 }
 function statDetails(item){
   const details=el('div','statParts');
+  if(item.members){
+    const edit=el('button','editGroup','编辑或拆分');
+    edit.onclick=()=>startMerge(item.index);
+    details.append(edit);
+    for(const member of item.members){
+      const heading=el('div','statMember');
+      heading.append(el('span','',member.name),el('span','statShare',durationText(member.seconds)));
+      details.append(heading,...statDetails(member).childNodes);
+    }
+    return details;
+  }
   for(const {start,end,seconds,note} of item.parts){
     const part=el('div','statPart'),range=el('div','statRange');
     range.append(el('span','',statRange(start,end)),el('span','',durationText(seconds)));
@@ -1487,19 +1705,19 @@ function statDetails(item){
   }
   return details;
 }
-function drawStats({items,total}){
+function drawStats(items,links,merged=false){
+  const pie=merged?$('mergedPie'):statsPie,list=merged?$('mergedList'):statsList;
   const ns='http://www.w3.org/2000/svg';
-  let offset=0,active=null;
-  function light(pair){
-    if(active===pair)return;
-    for(const node of active??[])node.classList.remove('lit');
-    for(const node of pair??[])node.classList.add('lit');
-    statsPie.classList.toggle('hovering',!!pair);
-    active=pair;
+  let offset=0;
+  function light(nodes){
+    for(const node of $('statsBody').querySelectorAll('.lit'))node.classList.remove('lit');
+    for(const node of nodes??[])node.classList.add('lit');
+    $('statsBody').classList.toggle('hovering',!!nodes);
   }
-  items.forEach(({name,seconds,parts},i)=>{
-    const fraction=seconds/total,percent=fraction<.001?'<0.1%':(100*fraction).toFixed(1)+'%';
-    const color=statColors[i]??'hsl('+(i*137.508%360)+' 46% 51%)';
+  for(const item of items){
+    const {name,seconds,parts,members}=item;
+    const fraction=seconds/statsData.total,percent=fraction<.001?'<0.1%':(100*fraction).toFixed(1)+'%';
+    const {color,nodes}=links.get(item);
     const slice=document.createElementNS(ns,'circle');
     // Normalize circumference to one. Cap the separators so tiny slices survive.
     const attrs={cx:130,cy:130,r:104,fill:'none',stroke:color,'stroke-width':46,
@@ -1513,51 +1731,114 @@ function drawStats({items,total}){
     offset+=fraction;
     const hint=document.createElementNS(ns,'title');
     hint.textContent=name+' · '+durationText(seconds)+' · '+percent;
-    slice.append(hint);statsPie.append(slice);
+    slice.append(hint);pie.append(slice);
 
     const row=el('div','statItem'),button=el('button','statButton statsGrid');
     const dot=el('span','statDot'),title=el('span','statName',name);
     dot.style.backgroundColor=color;
-    if(parts.length>1)title.append(el('small','',parts.length+' 次'));
+    if(members)title.append(el('small','',members.length+' 项'));
+    else if(parts.length>1)title.append(el('small','',parts.length+' 次'));
     button.append(dot,title,el('span','',durationText(seconds)),el('span','statShare',percent),el('span','statArrow'));
     button.setAttribute('aria-expanded','false');
-    button.title='查看时段和续行';
-    row.append(button);statsList.append(row);
-    const pair=[slice,button];
-    for(const node of pair){
-      node.onpointerenter=()=>light(pair);
+    button.title=members?'查看分组明细、编辑或拆分':'查看时段和续行';
+    let check;
+    if(mergeDraft){
+      const line=el('div','statPick');
+      check=el('input');check.type='checkbox';
+      check.setAttribute('aria-label','选择 '+name);
+      const owner=mergeDraft.taken.get(name);
+      if(owner){
+        check.disabled=true;check.title='已归入「'+owner.name+'」';
+        title.append(el('small','','已分组'));
+      }
+      check.checked=mergeDraft.names.has(name);
+      check.onchange=()=>{
+        if(check.checked)mergeDraft.names.add(name);else mergeDraft.names.delete(name);
+        updateSelection();
+      };
+      line.append(check,button);row.append(line);
+    }else row.append(button);
+    list.append(row);
+    nodes.push(slice,button);
+    for(const node of [slice,button]){
+      node.onpointerenter=()=>light(nodes);
       node.onpointerleave=()=>light(null);
     }
-    button.onfocus=()=>light(pair);
+    button.onfocus=()=>light(nodes);
     button.onblur=()=>light(null);
     function expand(open){
-      if(open&&row.children.length===1)row.append(statDetails(items[i]));
+      if(open&&row.children.length===1)row.append(statDetails(item));
       if(row.children.length>1)row.lastElementChild.hidden=!open;
       button.setAttribute('aria-expanded',String(open));
       if(open)row.scrollIntoView({block:'nearest'});
     }
-    button.onclick=()=>expand(button.getAttribute('aria-expanded')!=='true');
-    slice.onclick=()=>{button.focus({preventScroll:true});expand(true)};
-  });
+    button.onclick=e=>{
+      if(check&&!check.disabled&&!e.target.closest('.statArrow'))check.click();
+      else expand(button.getAttribute('aria-expanded')!=='true');
+    };
+    slice.onclick=()=>{
+      if(check&&!check.disabled){check.click();check.focus();return}
+      button.focus({preventScroll:true});expand(true);
+    };
+  }
 }
 function showStats(day){
+  const switching=!statsPanel.open||statsDay!==day;
   statsDay=clamp(day,firstDay,lastDay);
+  if(switching)loadTimeGroups();
   const date=iso(statsDay);
   $('statsDate').dateTime=date;
   $('statsDate').textContent=date+' '+names[weekday(statsDay)];
   $('statsPrev').disabled=statsDay===firstDay;
   $('statsNext').disabled=statsDay===lastDay;
-  const data=timeBreakdown(entries.get(statsDay)?.detail??'',$('statsSplit').checked);
-  statsList.replaceChildren();statsPie.replaceChildren();statsPie.classList.remove('hovering');
+  statsData=timeBreakdown(entries.get(statsDay)?.detail??'',$('statsSplit').checked);
+  renderStats();
+}
+function renderStats(){
+  const data=statsData,date=iso(statsDay);
+  const combined=groupTimeItems(data.items,statGroups);
+  const canCompare=!mergeDraft&&combined.some(item=>item.members);
+  const comparing=canCompare&&!originalOnly;
+  $('statsView').hidden=!canCompare;
+  $('statsView').textContent=comparing?'返回原图':'查看对比';
+  statsPanel.classList.toggle('comparing',comparing);
+  $('statsBody').classList.remove('hovering');
+  $('mergeBar').hidden=!mergeDraft;
+  $('statsMerge').hidden=!!mergeDraft||(!statGroups.length&&data.items.length<2);
+  $('statsMerge').setAttribute('aria-expanded',String(!!mergeDraft));
+  $('mergedFigure').hidden=$('mergedRows').hidden=!comparing;
+  for(const node of [statsList,statsPie,$('mergedPie'),$('mergedList')])node.replaceChildren();
+  $('statsCaption').textContent=comparing?'合并前':'总耗时';
   $('statsTotal').textContent=durationText(data.total);
-  $('statsCount').textContent=data.count+' 个时段';
-  $('statsItemsLabel').textContent='事项（'+data.items.length+'）';
+  $('statsCount').textContent=comparing?data.items.length+' 项':data.count+' 个时段';
+  $('statsItemsLabel').textContent=(comparing?'原始事项':'事项')+'（'+data.items.length+'）';
+  $('statsHelp').textContent=mergeDraft?'勾选至少两项即可合并，名称按勾选顺序自动生成。':
+    comparing?'点击合并项可查看明细、编辑或拆分。分组仅保存在本机浏览器。':statsHelp;
+  if(mergeDraft)updateSelection();
   $('statsBody').hidden=!data.total;
   $('statsEmpty').hidden=!!data.total;
   $('statsBreak').hidden=!data.hasBreak;
   $('statsWarning').hidden=!data.skipped;
   $('statsWarning').textContent=data.skipped?'已跳过 '+data.skipped+' 处无效、重复或倒序的时间戳。':'';
-  if(data.total)drawStats(data);
+  if(data.total){
+    const links=new Map(data.items.map((item,i)=>[item,{
+      color:statColors[i]??'hsl('+(i*137.508%360)+' 46% 51%)',nodes:[]
+    }]));
+    if(comparing){
+      // Link each group to its original slices even after sorting by duration.
+      for(const item of combined){
+        if(!item.members)continue;
+        const link=links.get(item.members[0]);
+        links.set(item,link);
+        for(const member of item.members)links.get(member).nodes=link.nodes;
+      }
+      $('mergedTotal').textContent=durationText(data.total);
+      $('mergedCount').textContent=combined.length+' 项';
+      $('mergedLabel').textContent='合并后（'+combined.length+'）';
+      drawStats(combined,links,true);
+    }
+    drawStats(data.items,links);
+  }
   else{
     $('statsMessage').textContent=unread.has(statsDay)?'这一天的详细清单无法读取。':
       data.stamps<2?'在这一天的「详细清单」里至少输入两个时间戳，例如':
@@ -1566,7 +1847,7 @@ function showStats(day){
     $('statsExample').hidden=unread.has(statsDay)||data.stamps>=2;
     $('statsExample').textContent=date+' 09:00:00 开始\n'+date+' 09:30:00 阅读文档';
   }
-  statsList.scrollTop=statsPanel.scrollTop=0;
+  statsList.scrollTop=$('mergedList').scrollTop=statsPanel.scrollTop=0;
 }
 $('statsBtn').onclick=()=>{
   closePop();showStats(selected??anchor);statsPanel.showModal();
@@ -1737,6 +2018,9 @@ function midnight(){
 setInterval(midnight,30000);
 window.addEventListener('focus',midnight);
 window.addEventListener('storage',e=>{
+  if(statsPanel.open&&e.storageArea===localStorage&&e.key===groupKey()){
+    loadTimeGroups();renderStats();return;
+  }
   if(e.key===fontKey&&e.storageArea===localStorage){setFont(Number(e.newValue));return}
   const group=sizeGroups.find(k=>sizeKeys[k]===e.key);
   if(group&&e.storageArea===localStorage){
