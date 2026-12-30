@@ -133,13 +133,52 @@ for(const [a,b] of [[widthEdit,heightEdit],[heightEdit,widthEdit]]){
 assert(DayMerge.same(DayMerge.merge(sized,sized,coloredTip),coloredTip));
 assert(DayMerge.same(DayMerge.merge(sized,widthEdit,sized),widthEdit));
 const changedSizes={...sized,tipSize:{width:600},columnWidths:{'2026-01-01':'full'},rowScales:{run:1.6}};
-const sizeConflict=DayMerge.merge(sized,coloredTip,changedSizes);
-assert.deepEqual(Array.from(sizeConflict.conflicts,c=>[c.group,c.field,c.local,c.remote]),[
-  ['tipSize','width',undefined,600],['columnWidths','2026-01-01',undefined,'full'],
-  ['rowScales','run',undefined,1.6]
-]);
-for(const c of sizeConflict.conflicts)context.putSize(sizeConflict,c.group,c.field,c.remote);
-assert(DayMerge.same(sizeConflict,changedSizes));
+const otherSizes={...sized,tipSize:{width:780,height:525},columnWidths:{'2026-01-01':300,'2026-01-02':215}};
+for(const [base,here,there,expected] of [
+  [sized,coloredTip,changedSizes,changedSizes],
+  [sized,otherSizes,coloredTip,coloredTip],
+  [sized,otherSizes,changedSizes,changedSizes],
+  [null,otherSizes,sized,sized],
+  [sized,otherSizes,sized,otherSizes],
+  // Cloud width wins, but the local height and a different date still upload.
+  [sized,otherSizes,{...sized,tipSize:{width:630,height:612.5}},
+    {...otherSizes,tipSize:{width:630,height:525}}]
+]){
+  const result=DayMerge.merge(base,here,there);
+  assert.equal(result.conflicts.length,0);
+  assert(DayMerge.same(result,expected));
+}
+const mixedColors=DayMerge.merge(sized,{...otherSizes,tipMarks:[[0,4,1]]},{...changedSizes,tipMarks:[[0,4,3]]});
+assert.deepEqual(Array.from(mixedColors.conflicts,c=>c.field),['tip']);
+assert.equal(mixedColors.tipSize.width,600);
+assert.equal(mixedColors.columnWidths['2026-01-01'],'full');
+assert(DayMerge.same(DayMerge.merge(sized,otherSizes,changedSizes,{reapplyEdits:true}),
+  {...otherSizes,rowScales:changedSizes.rowScales}));
+console.log('PASS: automatic cloud column widths and Tip dimensions, resets, independent edits and highlight conflicts');
+
+// Only competing edits to the same row prefer Youdao, including a reset.
+const table=rowScales=>rowScales?{days:{},rowScales}:{days:{}};
+const previousRows=table({goal:.8,run:1.2,detail:1.4});
+const localRows=table({goal:1.1,run:1.5,detail:1.6});
+const cloudRows=table({goal:1.3,detail:1.4});
+for(const [base,here,there,expected] of [
+  [previousRows,localRows,cloudRows,table({goal:1.3,detail:1.6})],
+  [previousRows,localRows,table(),table()],
+  [previousRows,table(),previousRows,table()],
+  [null,table({goal:1.1}),table({goal:1.6}),table({goal:1.6})],
+  [null,localRows,table(),localRows]
+]){
+  const result=DayMerge.merge(base,here,there);
+  assert.equal(result.conflicts.length,0);
+  assert(DayMerge.same(result,expected));
+}
+const mixed=DayMerge.merge(previousRows,{...localRows,tip:'local'},{...cloudRows,tip:'remote'});
+assert.deepEqual(Array.from(mixed.conflicts,c=>c.field),['tip']);
+assert.equal(mixed.rowScales.goal,1.3);
+assert(!Object.hasOwn(mixed.rowScales,'run'));
+// Input received while waiting for a write is a new change for the next sync.
+assert(DayMerge.same(DayMerge.merge(previousRows,localRows,cloudRows,{reapplyEdits:true}),localRows));
+console.log('PASS: automatic cloud row heights, resets, other edits and pending changes');
 const invalidSizes=[
   {tipSize:null},{tipSize:{}},{tipSize:[]},{tipSize:{width:'540'}},{tipSize:{height:-1}},
   {tipSize:{width:100001}},{tipSize:{length:500}},{columnWidths:{'2026-02-29':100}},

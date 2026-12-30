@@ -539,7 +539,7 @@ function parseBackup(raw){
     return ambiguous?decode(alternate):null;
   }
 
-  function merge(base, local, remote) {
+  function merge(base, local, remote, {reapplyEdits=false}={}) {
     const prior = base === null ? {days:{},tip:''} : snapshot(base);
     const here = snapshot(local), there = snapshot(remote);
     const keys = new Set([...Object.keys(prior.days), ...Object.keys(here.days), ...Object.keys(there.days)]);
@@ -547,7 +547,7 @@ function parseBackup(raw){
     function combine(date,field,oldValue,left,right){
       if(sameCell(left,right)||sameCell(right,oldValue))return left;
       if(sameCell(left,oldValue))return right;
-      conflicts.push({date,field,base:oldValue,local:left,remote:right});
+      if(!reapplyEdits)conflicts.push({date,field,base:oldValue,local:left,remote:right});
       return left;
     }
     const merged={days,conflicts};
@@ -556,9 +556,10 @@ function parseBackup(raw){
     for(const group of sizeGroups){
       for(const field of Object.keys({...prior[group],...here[group],...there[group]}).sort()){
         const old=prior[group]?.[field],left=here[group]?.[field],right=there[group]?.[field];
-        if(left!==right&&left!==old&&right!==old)
-          conflicts.push({group,field,local:left,remote:right});
-        putSize(merged,group,field,left===old?right:left);
+        // Cloud changes (including resets) win. Edits made during a write
+        // belong to the next sync and must be reapplied to its result.
+        const useLocal=reapplyEdits?left!==old:right===old;
+        putSize(merged,group,field,useLocal?left:right);
       }
     }
     for (const date of [...keys].sort()) {
@@ -1609,7 +1610,7 @@ function useCloud(start,confirmed){
   // Edits made after a request began always remain pending for the next pass.
   const current=localSnapshot();
   assertFreshTab(current);
-  const combined=DayMerge.merge(start,current,confirmed);
+  const combined=DayMerge.merge(start,current,confirmed,{reapplyEdits:true});
   if(!DayMerge.same(current,combined)){
     localStorage.setItem(savedBefore,DayMerge.encode(current));
     cloudApplying=true;
@@ -1656,34 +1657,22 @@ function useCloud(start,confirmed){
   if(!cloudDirty)localStorage.removeItem(pendingKey);
   else{localStorage.setItem(pendingKey,'1');again=true}
 }
-function sizeLabel(group,field){
-  if(group==='tipSize')return field==='width'?'便签宽度':'便签高度';
-  if(group==='columnWidths')return field+' 列宽';
-  return '「'+fields.find(([key])=>key===field)[1]+'」行高';
-}
-function sizeDescription(group,value){
-  if(value===undefined)return '默认';
-  if(value==='full')return '整列铺满可用宽度';
-  return group==='rowScales'?Number((value*100).toFixed(2))+'%':Number(value.toFixed(2))+' px';
-}
 function showConflict(){
   const c=review.conflicts[review.i],box=$('conflictBox');
-  const label=c.group?sizeLabel(c.group,c.field):
-    c.field==='tip'?'全局便签':c.date+' · '+fields.find(([key])=>key===c.field)[1];
+  const label=c.field==='tip'?'全局便签':c.date+' · '+fields.find(([key])=>key===c.field)[1];
   box.replaceChildren(el('strong','',label+'  ('+(review.i+1)+'/'+review.conflicts.length+')'));
   for(const [key,name] of [['local','保留本机'],['remote','保留有道'],['both','两份都保留']]){
-    if(key==='both'&&(c.group||!c.local.text||!c.remote.text))continue;
+    if(key==='both'&&(!c.local.text||!c.remote.text))continue;
     const l=el('label'),input=el('input');
     input.name='version';input.type='radio';input.value=key;
     l.append(input,el('span','',name));box.append(l);
     if(key!=='both'){
       const preview=el('pre');
-      if(c.group)preview.textContent=sizeDescription(c.group,c[key]);
-      else paintText(preview,c[key].text||'（已清空）',c[key].marks);
+      paintText(preview,c[key].text||'（已清空）',c[key].marks);
       box.append(preview);
     }
   }
-  showStatus('需要合并',(c.group?label:c.field==='tip'?'全局便签':'同一格')+'在两处被改过。确认前不会覆盖两边的记录。','problem');
+  showStatus('需要合并',(c.field==='tip'?'全局便签':'同一格')+'在两处被改过。确认前不会覆盖两边的记录。','problem');
   controls();
 }
 function choose(){
@@ -1696,8 +1685,7 @@ function choose(){
     value={text:c.local.text+'\n'+c.remote.text,
            marks:c.local.marks.concat(c.remote.marks.map(([a,b,s])=>[a+shift,b+shift,s]))};
   }
-  if(c.group)putSize(r,c.group,c.field,value);
-  else if(c.field==='tip')putCell(r,'tip',value);
+  if(c.field==='tip')putCell(r,'tip',value);
   else{
     const row=r.days[c.date]??=fresh();
     putCell(row,c.field,value);if(!hasContent(row))delete r.days[c.date];
