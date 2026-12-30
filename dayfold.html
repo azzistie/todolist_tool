@@ -79,7 +79,7 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 .colors .clearMark{gap:4px;padding:0 5px}
 .clearMark svg{width:16px}
 .colorHint{position:absolute;z-index:1;top:calc(100% + 6px);left:50%;transform:translateX(-50%);padding:6px 12px;background:#213c36;color:white;white-space:nowrap;font-size:.875rem;border-radius:6px;pointer-events:none}
-@media(max-width:1170px){
+@media(max-width:1250px){
  header{flex-wrap:wrap}
  body header{height:auto;padding:7px 0}
  #formatTools{order:1;flex:0 0 100%}
@@ -212,6 +212,83 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
  .fontControl button span{display:none}
  .fontControl button:nth-child(2){min-width:32px}
 }
+#statsBtn{gap:5px;color:var(--green);background:#f2faf7;border:1px solid #cde6de;font-weight:550}
+#statsBtn:hover{background:#e3f4ee}
+#statsPanel{
+  color:var(--ink);width:806px;max-width:calc(100vw - 20px);max-height:92dvh;padding:0;
+  border:1px solid var(--line);border-radius:16px;box-shadow:0 22px 76px #102c2638;
+  font-size:.875rem;font-variant-numeric:tabular-nums;scrollbar-width:thin
+}
+#statsPanel::backdrop{background:#132d294a}
+.statsHead,.statsHead strong,.statsDateNav,.statsFoot,#statsBreak,.statsCopy{display:flex;align-items:center}
+.statsHead{position:sticky;top:0;z-index:1;background:white;padding:15px 16px 15px 24px;border-bottom:1px solid var(--line);gap:14px}
+.statsHead strong{gap:9px;font-size:1.1rem}
+.statsHead strong svg{color:var(--green);height:21px;width:21px}
+.statsDateNav{margin-left:auto;gap:4px;background:#f4f7f6;border-radius:8px}
+.statsDateNav time{min-width:125px;text-align:center;font-weight:600}
+.statsBody{display:grid;grid-template-columns:42% minmax(0,1fr);align-items:center;padding:20px 24px 22px 0}
+.statsFigure{position:relative;width:min(83%,272px);aspect-ratio:1;margin:0 auto}
+#statsPie{display:block;width:100%;height:100%;overflow:visible}
+#statsPie circle{cursor:pointer;transition:opacity .12s}
+#statsPie.hovering circle:not(.lit){opacity:.42}
+.statsCopy{position:absolute;inset:0;pointer-events:none;justify-content:center;flex-direction:column;gap:3px;color:var(--muted)}
+#statsTotal{font-size:1.75rem;color:var(--ink);font-weight:650;line-height:1.3;letter-spacing:-.02em}
+#statsCount{font-size:.8125rem}
+.statsRows{min-width:0}
+.statsGrid{display:grid;grid-template-columns:10px minmax(0,1fr) 75px 56px 12px;gap:8px;align-items:center;text-align:right;padding:0 10px}
+.statsColumns{height:34px;color:var(--muted);font-size:.8rem;border-bottom:1px solid var(--line)}
+#statsItemsLabel{grid-column:1/3;text-align:left}
+#statsList{max-height:clamp(190px,92dvh - 218px,430px);overflow:auto;scrollbar-width:thin;scrollbar-color:#c6cfcd transparent}
+.statItem{scroll-margin-top:4px}
+.statItem+.statItem{border-top:1px solid #edf1ef}
+.statButton{width:100%;min-height:45px;font-size:.875rem;padding-block:9px;white-space:normal}
+.statButton[aria-expanded=true],.statButton.lit,.statButton:hover{background:#f0f7f5}
+.statDot{width:10px;height:10px;border-radius:50%}
+.statName{text-align:left;font-weight:550;overflow-wrap:anywhere}
+.statName small{margin-left:7px;color:var(--muted);font-size:.75rem;font-weight:400;white-space:nowrap}
+.statShare{color:var(--muted)}
+.statArrow{width:7px;height:7px;border-bottom:1.5px solid #81928b;border-right:1.5px solid #81928b;transform:rotate(45deg);justify-self:center}
+.statButton[aria-expanded=true] .statArrow{transform:rotate(225deg)}
+.statParts{padding:2px 11px 7px 28px;overflow-wrap:anywhere}
+.statPart{padding:6px 0;font-size:.8125rem}
+.statPart+.statPart{border-top:1px dashed var(--line)}
+.statRange{display:flex;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;color:var(--muted)}
+.statNote{margin-top:4px;white-space:pre-wrap;tab-size:4}
+.statsFoot{border-top:1px solid var(--line);background:#f8faf9;gap:8px 14px;justify-content:space-between;flex-wrap:wrap;padding:13px 24px;color:var(--muted);font-size:.8125rem}
+#statsBreak{cursor:pointer;color:var(--ink);gap:6px}
+#statsSplit{accent-color:var(--green);margin:0;width:15px;height:15px}
+#statsWarning{color:#964e19;flex-basis:100%}
+#statsEmpty{text-align:center;padding:42px 18px;color:var(--muted)}
+#statsEmpty strong{display:block;color:var(--ink);font-size:1.05rem;margin-bottom:6px}
+#statsExample{background:#f4f7f6;padding:12px 16px;display:inline-block;border-radius:9px;white-space:pre-wrap;text-align:left;margin:18px 0 0;color:#425b54;font:inherit;line-height:1.9}
+@media(max-width:760px){
+ #statsBtn{min-width:32px;padding:0 5px;margin-right:3px}
+ #statsBtn span{display:none}
+}
+@media(max-width:700px){
+ #statsPanel{width:492px}
+ .statsHead{padding:10px 12px;gap:6px}
+ .statsHead strong{font-size:1rem}
+ .statsBody{display:block;padding:16px 12px}
+ .statsFigure{width:184px;margin-bottom:12px}
+ #statsTotal{font-size:1.22rem}
+ .statsCopy{font-size:.75rem;gap:1px}
+ #statsCount{font-size:.72rem}
+ #statsList{max-height:none}
+ .statItem{scroll-margin-top:60px}
+ .statsFoot{padding:12px 16px}
+ .statsGrid{grid-template-columns:9px minmax(0,1fr) 64px 46px 10px;gap:6px;font-size:.8125rem;padding-inline:5px}
+}
+@media(max-width:400px){
+ .statsHead strong svg{display:none}
+ .statsDateNav{gap:0;font-size:.8125rem}
+ .statsDateNav time{min-width:108px}
+ .statsHead{padding-inline:8px;gap:3px}
+ .statsBody{padding-inline:8px}
+ .statParts{padding-left:20px}
+ #statsEmpty{padding:24px 10px}
+ #statsExample{padding:9px;font-size:.75rem}
+}
 </style>
 </head>
 <body>
@@ -242,6 +319,7 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
   </div>
   </div>
   <div class="nav">
+    <button id="statsBtn" title="统计所选日期的详细清单耗时" aria-label="耗时统计" aria-haspopup="dialog" aria-controls="statsPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a9 9 0 1 0 11 11H10z M14 2v8h8a9 9 0 0 0-8-8Z"/></svg><span>统计</span></button>
     <button id="tipBtn" title="全局便签" aria-haspopup="dialog" aria-controls="tipPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9l-7 7Z M14 21v-5a2 2 0 0 1 2-2h5 M7.5 8h9 M7.5 12H12"/></svg>Tip</button>
     <button id="cloudBtn" title="连接有道"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18H6a4.5 4.5 0 0 1-.7-8.95 7 7 0 0 1 13.2 1.3A3.9 3.9 0 0 1 18 18H7Z"/></svg><span id="cloudText">连接有道</span></button>
     <button id="fold" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M9 4v16m6-16v16"/><path id="division" d="M3 12h18"/></svg><span id="mode">按周折叠</span></button>
@@ -257,6 +335,37 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 <div id="notice" role="alert" hidden></div>
 <main id="book" aria-label="时间记录"></main>
 <input type="file" id="file" accept=".json,application/json" hidden>
+<dialog id="statsPanel" aria-labelledby="statsTitle">
+  <div class="statsHead">
+    <strong id="statsTitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a9 9 0 1 0 11 11H10z M14 2v8h8a9 9 0 0 0-8-8Z"/></svg>耗时统计</strong>
+    <div class="statsDateNav">
+      <button class="icon" id="statsPrev" aria-label="查看前一天统计"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+      <time id="statsDate" aria-live="polite"></time>
+      <button class="icon" id="statsNext" aria-label="查看后一天统计"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+    </div>
+    <button class="icon" id="statsClose" title="关闭 (Esc)" aria-label="关闭统计" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div id="statsBody" class="statsBody">
+    <div class="statsFigure">
+      <svg id="statsPie" viewBox="0 0 260 260" stroke="none" aria-hidden="true"></svg>
+      <div class="statsCopy" aria-live="polite"><span>总耗时</span><strong id="statsTotal"></strong><span id="statsCount"></span></div>
+    </div>
+    <div class="statsRows">
+      <div class="statsColumns statsGrid"><span id="statsItemsLabel"></span><span>耗时</span><span>占比</span></div>
+      <div id="statsList"></div>
+    </div>
+  </div>
+  <div id="statsEmpty" hidden>
+    <strong>暂无可统计的时段</strong>
+    <div id="statsMessage"></div>
+    <div id="statsExample"></div>
+  </div>
+  <div class="statsFoot">
+    <span>详细清单的首个时间戳为起点，每段时间计入结束时的事项。</span>
+    <label id="statsBreak" title="勾选后，空行之后的第一个时间戳只作为新起点"><input type="checkbox" id="statsSplit">空行后重新计时</label>
+    <span id="statsWarning" hidden></span>
+  </div>
+</dialog>
 <dialog id="tipPanel" aria-labelledby="tipTitle">
   <div id="tipHead">
     <strong id="tipTitle" title="Ctrl + 滚轮调宽，Alt + 滚轮调高，双击恢复默认尺寸"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9l-7 7Z M14 21v-5a2 2 0 0 1 2-2h5 M7.5 8h9 M7.5 12H12"/></svg>全局便签</strong>
@@ -615,6 +724,54 @@ function indentEdit(text,start,end,key,shift){
   return {from,to,insert,changes,selection:[mapOffset(start),mapOffset(end)]};
 }
 
+// Times in a checklist are wall-clock readings. Use calendar day numbers to
+// subtract them without local time-zone conversions, even across midnight.
+function durationText(seconds){
+  return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60]
+    .map(n=>String(n).padStart(2,'0')).join(':');
+}
+function timeBreakdown(text,splitOnBlank=false){
+  const stamp=/^\s*(\d{4}-\d{2}-\d{2})\s+(\d{2}):(\d{2}):(\d{2})(?:\s+(.*))?$/;
+  const duration=/[\[【]\s*耗时\s*[:：]\s*\d+:\d{2}:\d{2}\s*[\]】]\s*$/;
+  const segments=[],groups=new Map();
+  let current=null,blank=false,hasBreak=false,skipped=0,stamps=0,total=0;
+  for(const line of text.split(/\r\n?|\n/)){
+    const match=stamp.exec(line);
+    if(!match){
+      if(current)current.notes.push(line);
+      blank=!line.trim();
+      continue;
+    }
+    const [,date,h,m,s,raw='']=match,day=fromISO(date);
+    if(!Number.isFinite(day)||+h>23||+m>59||+s>59){
+      skipped++;current=null;blank=false;continue;
+    }
+    const prior=current;
+    current={time:day*86400+h*3600+m*60+Number(s),stamp:date+' '+h+':'+m+':'+s,
+             name:raw.replace(duration,'').trim(),notes:[]};
+    stamps++;
+    const newBlock=blank&&prior!==null;
+    if(newBlock)hasBreak=true;
+    blank=false;
+    if(!prior||(newBlock&&splitOnBlank))continue;
+    current.seconds=current.time-prior.time;
+    if(current.seconds<=0){skipped++;continue}
+    current.start=prior.stamp;
+    segments.push(current);
+  }
+  for(const part of segments){
+    const note=part.notes.join('\n').trim();
+    const name=part.name||note.split('\n',1)[0]||'未命名事项';
+    if(!groups.has(name))groups.set(name,{name,seconds:0,parts:[]});
+    const item=groups.get(name);
+    item.parts.push({start:part.start,end:part.stamp,seconds:part.seconds,
+      note:part.name?note:note.slice(name.length).trim()});
+    item.seconds+=part.seconds;total+=part.seconds;
+  }
+  return {total,stamps,skipped,hasBreak,count:segments.length,
+          items:[...groups.values()].sort((a,b)=>b.seconds-a.seconds)};
+}
+
 const $=id=>document.getElementById(id);
 const book=$('book');
 const tipKey='dayfold:tip:v2',oldTipKey='dayfold:tip';
@@ -711,6 +868,7 @@ function persist(n,r){
     failed.delete(n);storeOK=true;
   }catch{failed.add(n)}
   updateNotice();
+  if(statsPanel.open&&statsDay===n)showStats(n);
   if(!cloudApplying)changedLocally();
 }
 function storedSize(group){
@@ -1310,6 +1468,118 @@ function closePop(){
   $('calendar').hidden=true;$('menu').hidden=true;
   $('month').setAttribute('aria-expanded','false');$('more').setAttribute('aria-expanded','false');
 }
+// This view only reads the selected day's detail text. Do not add statistics
+// or display choices to the saved diary or to the Youdao document.
+const statsPanel=$('statsPanel'),statsList=$('statsList'),statsPie=$('statsPie');
+const statColors=['#148370','#5b83ce','#e8a549','#9775bf','#df7771','#49a9bb','#788e45','#bd709a','#65848d','#bf793f'];
+let statsDay;
+function statRange(start,end){
+  return start.slice(0,10)===end.slice(0,10)?start.slice(11)+' – '+end.slice(11):start+' – '+end;
+}
+function statDetails(item){
+  const details=el('div','statParts');
+  for(const {start,end,seconds,note} of item.parts){
+    const part=el('div','statPart'),range=el('div','statRange');
+    range.append(el('span','',statRange(start,end)),el('span','',durationText(seconds)));
+    part.append(range);
+    if(note)part.append(el('div','statNote',note));
+    details.append(part);
+  }
+  return details;
+}
+function drawStats({items,total}){
+  const ns='http://www.w3.org/2000/svg';
+  let offset=0,active=null;
+  function light(pair){
+    if(active===pair)return;
+    for(const node of active??[])node.classList.remove('lit');
+    for(const node of pair??[])node.classList.add('lit');
+    statsPie.classList.toggle('hovering',!!pair);
+    active=pair;
+  }
+  items.forEach(({name,seconds,parts},i)=>{
+    const fraction=seconds/total,percent=fraction<.001?'<0.1%':(100*fraction).toFixed(1)+'%';
+    const color=statColors[i]??'hsl('+(i*137.508%360)+' 46% 51%)';
+    const slice=document.createElementNS(ns,'circle');
+    // Normalize circumference to one. Cap the separators so tiny slices survive.
+    const attrs={cx:130,cy:130,r:104,fill:'none',stroke:color,'stroke-width':46,
+      transform:'rotate(-90 130 130)',pathLength:1};
+    if(items.length>1){
+      const gap=Math.min(.003,fraction*.15);
+      attrs['stroke-dasharray']=(fraction-gap)+' 1';
+      attrs['stroke-dashoffset']=-offset-gap/2;
+    }
+    for(const [key,value] of Object.entries(attrs))slice.setAttribute(key,value);
+    offset+=fraction;
+    const hint=document.createElementNS(ns,'title');
+    hint.textContent=name+' · '+durationText(seconds)+' · '+percent;
+    slice.append(hint);statsPie.append(slice);
+
+    const row=el('div','statItem'),button=el('button','statButton statsGrid');
+    const dot=el('span','statDot'),title=el('span','statName',name);
+    dot.style.backgroundColor=color;
+    if(parts.length>1)title.append(el('small','',parts.length+' 次'));
+    button.append(dot,title,el('span','',durationText(seconds)),el('span','statShare',percent),el('span','statArrow'));
+    button.setAttribute('aria-expanded','false');
+    button.title='查看时段和续行';
+    row.append(button);statsList.append(row);
+    const pair=[slice,button];
+    for(const node of pair){
+      node.onpointerenter=()=>light(pair);
+      node.onpointerleave=()=>light(null);
+    }
+    button.onfocus=()=>light(pair);
+    button.onblur=()=>light(null);
+    function expand(open){
+      if(open&&row.children.length===1)row.append(statDetails(items[i]));
+      if(row.children.length>1)row.lastElementChild.hidden=!open;
+      button.setAttribute('aria-expanded',String(open));
+      if(open)row.scrollIntoView({block:'nearest'});
+    }
+    button.onclick=()=>expand(button.getAttribute('aria-expanded')!=='true');
+    slice.onclick=()=>{button.focus({preventScroll:true});expand(true)};
+  });
+}
+function showStats(day){
+  statsDay=clamp(day,firstDay,lastDay);
+  const date=iso(statsDay);
+  $('statsDate').dateTime=date;
+  $('statsDate').textContent=date+' '+names[weekday(statsDay)];
+  $('statsPrev').disabled=statsDay===firstDay;
+  $('statsNext').disabled=statsDay===lastDay;
+  const data=timeBreakdown(entries.get(statsDay)?.detail??'',$('statsSplit').checked);
+  statsList.replaceChildren();statsPie.replaceChildren();statsPie.classList.remove('hovering');
+  $('statsTotal').textContent=durationText(data.total);
+  $('statsCount').textContent=data.count+' 个时段';
+  $('statsItemsLabel').textContent='事项（'+data.items.length+'）';
+  $('statsBody').hidden=!data.total;
+  $('statsEmpty').hidden=!!data.total;
+  $('statsBreak').hidden=!data.hasBreak;
+  $('statsWarning').hidden=!data.skipped;
+  $('statsWarning').textContent=data.skipped?'已跳过 '+data.skipped+' 处无效、重复或倒序的时间戳。':'';
+  if(data.total)drawStats(data);
+  else{
+    $('statsMessage').textContent=unread.has(statsDay)?'这一天的详细清单无法读取。':
+      data.stamps<2?'在这一天的「详细清单」里至少输入两个时间戳，例如':
+      data.hasBreak&&$('statsSplit').checked?'没有可统计的连续时段，可取消勾选“空行后重新计时”。':
+      '请检查时间戳是否按先后顺序排列。';
+    $('statsExample').hidden=unread.has(statsDay)||data.stamps>=2;
+    $('statsExample').textContent=date+' 09:00:00 开始\n'+date+' 09:30:00 阅读文档';
+  }
+  statsList.scrollTop=statsPanel.scrollTop=0;
+}
+$('statsBtn').onclick=()=>{
+  closePop();showStats(selected??anchor);statsPanel.showModal();
+};
+$('statsPrev').onclick=()=>showStats(statsDay-1);
+$('statsNext').onclick=()=>showStats(statsDay+1);
+$('statsSplit').onchange=()=>showStats(statsDay);
+$('statsClose').onclick=()=>statsPanel.close();
+statsPanel.onclick=e=>{
+  if(e.target!==statsPanel)return;
+  const box=statsPanel.getBoundingClientRect();
+  if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)statsPanel.close();
+};
 function tipStatus(){
   const state=$('tipState');
   state.toggleAttribute('data-error',!tipSaved||tipText.disabled);
@@ -1485,6 +1755,7 @@ window.addEventListener('storage',e=>{
       $('notice').textContent='这一天也在其他窗口编辑，请检查记录。';$('notice').hidden=false;return;
     }
     if(hasContent(r))entries.set(n,r);else entries.delete(n);
+    if(statsPanel.open&&statsDay===n)showStats(n);
     if(d){const next=newDay(n);setWidth(next,metrics(d.parentNode));d.replaceWith(next)}
     dataBounds();
   }catch{unread.add(n);updateNotice()}

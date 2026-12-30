@@ -32,6 +32,53 @@ assert.deepEqual(indent('\n下一行',0,1),['\t\n下一行',1,2]);
 assert.equal(indent('无缩进',2,2,'Tab',true),null);
 console.log('PASS: Tab and Shift+Tab, block selections, Enter, full-width spaces and Unicode carets');
 
+// Only the ending timestamp names each interval. Pasted annotations can be
+// stale, so derive every duration from the two timestamps in the original order.
+const {timeBreakdown,durationText}=context;
+const checklist=[
+  '这行在第一个时间戳前',
+  '2026-12-30 09:19:22 起点',
+  '不统计这行',
+  '2026-12-30 09:39:12 整理 [耗时：99:00:00]',
+  '2026-12-30 09:56:26 计划',
+  '2026-12-30 10:22:27 阅读  [耗时：00:26:01]',
+  '2026-12-30 10:28:25 讨论',
+  '2026-12-30 10:33:04 阅读  [耗时: 00:04:39]',
+  '第二段的备注',
+  '2026-12-30 10:53:33 记录',
+  '2026-12-30 11:20:59 调试',
+  '下一步 <A> & [B] 📝',
+  '\tC:\\work\\test',
+  '2026-12-30 11:50:22 总结',
+  '',
+  '2026-12-30 14:28:33 返回'
+].join('\r\n');
+const stats=timeBreakdown(checklist);
+assert.equal(durationText(stats.total),'05:09:11');
+assert.equal(stats.count,9);
+assert.equal(stats.items.length,8);
+assert(!stats.items.some(x=>x.name==='起点'));
+assert.equal(stats.items[0].name,'返回');
+assert.equal(durationText(stats.items[0].seconds),'02:38:11');
+assert.equal(durationText(stats.items.find(x=>x.name==='整理').seconds),'00:19:50');
+const reading=stats.items.find(x=>x.name==='阅读');
+assert.equal(durationText(reading.seconds),'00:30:40');
+assert.deepEqual(Array.from(reading.parts,p=>p.seconds),[1561,279]);
+assert.equal(reading.parts[1].note,'第二段的备注');
+assert.equal(stats.items.find(x=>x.name==='调试').parts[0].note,'下一步 <A> & [B] 📝\n\tC:\\work\\test');
+const morning=timeBreakdown(checklist,true);
+assert.equal(durationText(morning.total),'02:31:00');
+assert.equal(morning.count,8);
+assert(!morning.items.some(x=>x.name==='返回'));
+assert.equal(timeBreakdown('').total,0);
+assert.equal(timeBreakdown('2026-12-30 11:00:00 一条\n备注').count,0);
+assert.equal(timeBreakdown('2026-12-31 23:59:59 开始\n2027-01-01 00:00:01 完成').total,2);
+assert.equal(durationText(90001),'25:00:01');
+const invalidTimes=timeBreakdown('2026-02-28 10:00:00 A\n2026-02-28 10:00:00 B\n2026-02-28 09:00:00 C\n2026-02-29 13:00:00 D\n2026-03-01 24:00:00 E');
+assert.equal(invalidTimes.total,0);
+assert.equal(invalidTimes.skipped,4);
+console.log('PASS: timing intervals, grouped items, continuation lines, gaps, cross-midnight and invalid timestamps');
+
 const days = {'2026-01-01': {
   goal: 'literal \\[ and \\] and \\*', run: '任务 *', detail: '任'.repeat(50),
   marks: {detail: [[26,48,11]]}
