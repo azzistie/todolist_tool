@@ -77,6 +77,25 @@ static class Cloud
         }
         return true;
     }
+    static bool ValidSizes(string group,Map values){
+        if(values==null||values.Count==0)return false;
+        foreach(var pair in values){
+            string key=pair.Key;
+            object value=pair.Value;
+            if(group=="columnWidths"){
+                DateTime date;
+                if(key.Length!=10||!DateTime.TryParseExact(key,"yyyy-MM-dd",CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,out date)||date.Year<100||date.Year>9998)return false;
+                if((value as string)=="full")continue;
+            }else if(group=="rowScales"){
+                if(key!="goal"&&key!="run"&&key!="detail")return false;
+            }else if(key!="width"&&key!="height")return false;
+            if(!(value is int||value is long||value is decimal||value is double))return false;
+            double n=Convert.ToDouble(value,CultureInfo.InvariantCulture);
+            if(!(n>0&&n<=(group=="rowScales"?1000:100000)))return false;
+        }
+        return true;
+    }
     static bool Valid(string text){
         try {
             if(String.IsNullOrWhiteSpace(text))return false;
@@ -84,6 +103,10 @@ static class Cloud
             if(Value(doc,"format")!="dayfold-v2"||!doc.ContainsKey("days"))return false;
             foreach(string key in doc.Keys){
                 if(key=="format"||key=="days")continue;
+                if(key=="tipSize"||key=="columnWidths"||key=="rowScales"){
+                    if(!ValidSizes(key,doc[key] as Map))return false;
+                    continue;
+                }
                 if(key=="tipMarks"){
                     if(!ValidRanges(Value(doc,"tip"),doc[key]))return false;
                     continue;
@@ -151,7 +174,7 @@ static class Cloud
         if(String.IsNullOrWhiteSpace(raw))return Fail("format","有道返回了空正文，已暂停写入。请检查专用笔记是否被清空。");
         try{JSON().DeserializeObject(raw);}
         catch(Exception){return Fail("format","有道返回的正文无法解析为 JSON。已保留本机记录，未覆盖云端。");}
-        return Fail("format","有道返回的 JSON 与 todolist_tool 记录格式不符。请检查专用笔记中的全局便签、日期、三栏内容和高亮，云端未覆盖。");
+        return Fail("format","有道返回的 JSON 与 todolist_tool 记录格式不符。请检查专用笔记中的全局便签、尺寸、日期、三栏内容和高亮，云端未覆盖。");
     }
     static string Envelope(string raw,string text){
         // Send the unchanged source as the write precondition after recovery.

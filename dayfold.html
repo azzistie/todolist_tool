@@ -351,6 +351,30 @@ function readTip({tip='',tipMarks}){
   if(tipMarks!==undefined)note.tipMarks=readRuns(tip,tipMarks);
   return note;
 }
+// Missing keys use the device's default. Only explicit user choices travel.
+const sizeGroups=['tipSize','columnWidths','rowScales'];
+function readSizes(group,values){
+  if(!values||typeof values!=='object'||Array.isArray(values)||!Object.keys(values).length)
+    throw Error('尺寸格式无效');
+  const result={};
+  for(const key of Object.keys(values).sort()){
+    const n=values[key];
+    const validKey=group==='columnWidths'?Number.isFinite(fromISO(key)):
+      group==='rowScales'?fields.some(([k])=>k===key):key==='width'||key==='height';
+    const validValue=(group==='columnWidths'&&n==='full')||
+      (Number.isFinite(n)&&n>0&&n<=(group==='rowScales'?1000:100000));
+    if(!validKey||!validValue)throw Error('尺寸设置无效');
+    result[key]=n;
+  }
+  return result;
+}
+function putSize(doc,group,key,value){
+  if(value!==undefined)(doc[group]??={})[key]=value;
+  else if(doc[group]){
+    delete doc[group][key];
+    if(!Object.keys(doc[group]).length)delete doc[group];
+  }
+}
 function readMarks(row,marks){
   if(marks===undefined)return;
   if(!marks||typeof marks!=='object'||Array.isArray(marks)||!Object.keys(marks).length||
@@ -445,8 +469,13 @@ function parseBackup(raw){
   // One note is shared by all dates. Older documents have no tip field.
   function snapshot(data) {
     const days=validateDays(data.days);
-    try{return {days,...readTip(data)}}
+    const result={days};
+    try{Object.assign(result,readTip(data))}
     catch{reject('全局便签内容或高亮格式有误')}
+    try{
+      for(const group of sizeGroups)if(data[group]!==undefined)result[group]=readSizes(group,data[group]);
+    }catch{reject('日程表或全局便签尺寸设置无效')}
+    return result;
   }
 
   function decode(text) {
@@ -457,7 +486,7 @@ function parseBackup(raw){
     try { doc = JSON.parse(raw); }
     catch { reject('笔记正文不是完整的 todolist_tool JSON'); }
     if (!record(doc) || doc.format !== 'dayfold-v2' ||
-        Object.keys(doc).some(k => !['format', 'created', 'days', 'tip','tipMarks'].includes(k)) ||
+        Object.keys(doc).some(k => !['format', 'created', 'days', 'tip','tipMarks',...sizeGroups].includes(k)) ||
         (own(doc, 'created') && typeof doc.created !== 'string')) {
       reject('笔记格式不受支持或存在其他内容');
     }
@@ -466,10 +495,11 @@ function parseBackup(raw){
   }
 
   function encode(data, forNote=false) {
-    const {days,tip,tipMarks}=snapshot(data);
+    const {days,tip,tipMarks,...sizes}=snapshot(data);
     const doc = { format: 'dayfold-v2', created: new Date().toISOString(), days };
     if(tip!=='')doc.tip=tip;
     if(tipMarks)doc.tipMarks=forNote?JSON.stringify(tipMarks):tipMarks;
+    Object.assign(doc,sizes);
     if(!forNote)return JSON.stringify(doc);
     // Keep arrays local. On the wire, the same escaping protects the brackets
     // of each serialized list as well as punctuation in the user's text.
@@ -522,6 +552,15 @@ function parseBackup(raw){
     }
     const merged={days,conflicts};
     putCell(merged,'tip',combine(null,'tip',cell(prior,'tip'),cell(here,'tip'),cell(there,'tip')));
+    // Merge each date, row and Tip axis independently, including resets.
+    for(const group of sizeGroups){
+      for(const field of Object.keys({...prior[group],...here[group],...there[group]}).sort()){
+        const old=prior[group]?.[field],left=here[group]?.[field],right=there[group]?.[field];
+        if(left!==right&&left!==old&&right!==old)
+          conflicts.push({group,field,local:left,remote:right});
+        putSize(merged,group,field,left===old?right:left);
+      }
+    }
     for (const date of [...keys].sort()) {
       const row = {};
       for (const field of fields) {
@@ -577,17 +616,18 @@ function indentEdit(text,start,end,key,shift){
 
 const $=id=>document.getElementById(id);
 const book=$('book');
-const tipKey='dayfold:tip:v2',oldTipKey='dayfold:tip',tipSizeKey='dayfold:tip-size';
+const tipKey='dayfold:tip:v2',oldTipKey='dayfold:tip';
 const tipPanel=$('tipPanel'),tipText=$('tipText'),tipRecord={tip:''};
-let tipSaved=true,tipSizeSaved=true;
-const prefix='dayfold:2:', oldPrefix='dayfold:1:', viewKey='dayfold:view', widthKey='dayfold:widths';
-const heightKey='dayfold:row-scales', rowScales=new Map();
+let tipSaved=true;
+const prefix='dayfold:2:', oldPrefix='dayfold:1:', viewKey='dayfold:view';
+const sizeKeys={tipSize:'dayfold:tip-size',columnWidths:'dayfold:widths',rowScales:'dayfold:row-scales'};
+const sizes={},sizeErrors=new Set();
 const fontKey='dayfold:editor-size', defaultFont=16, minFont=10, maxFont=32;
 let fontSize=defaultFont,fontSaved=true;
-let rowSaved=true, rowTrack=null;
-const entries=new Map(), widths=new Map(), failed=new Set(), unread=new Set(), oldDays=new Set();
+let rowTrack=null;
+const entries=new Map(), failed=new Set(), unread=new Set(), oldDays=new Set();
 let now=localToday(), anchor=now, selected=null, folded=false, lo=now, hi=now;
-let storeOK=true, layoutSaved=true, drawing=false, reflow, scrollTimer;
+let storeOK=true, drawing=false, reflow, scrollTimer;
 const keyOf=n=>prefix+iso(n);
 const el=(tag,cls='',text='')=>{
   const node=document.createElement(tag);node.className=cls;node.textContent=text;return node;
@@ -597,7 +637,9 @@ function updateNotice(){
   notice.textContent=tipText.disabled?'全局便签读取失败，已锁定便签并暂停同步。':
     unread.size?'部分旧记录无法读取，对应日期已锁定。':
     (!storeOK||failed.size||!tipSaved)?'本机未能保存，请先从右上角导出备份。':
-    (!layoutSaved||!rowSaved||!fontSaved||!tipSizeSaved)?'部分尺寸设置仅在本次打开期间有效。':'';
+    sizeErrors.size?'本机尺寸设置读写失败，已暂停同步。请重新调整或重置'+
+      [...sizeErrors].map(k=>({tipSize:'便签尺寸',columnWidths:'列宽',rowScales:'行高'})[k]).join('、')+'。':
+    !fontSaved?'字号设置仅在本次打开期间有效。':'';
   notice.hidden=!notice.textContent;
 }
 // Display preference only. Keep the native editor and its highlight layer
@@ -637,7 +679,8 @@ function load(){
   try{setFont(Number(localStorage.getItem(fontKey)))}catch{setFont(defaultFont)}
   try{
     loadTip();
-    try{applyTipSize(JSON.parse(localStorage.getItem(tipSizeKey)))}catch{applyTipSize(null)}
+    for(const group of sizeGroups)loadSize(group);
+    applyTipSize();
     folded=localStorage.getItem(viewKey)==='week';
     for(const p of [oldPrefix,prefix]){
       for(let i=0;i<localStorage.length;i++){
@@ -653,19 +696,6 @@ function load(){
         }catch{unread.add(n)}
       }
     }
-    try{
-      const settings=JSON.parse(localStorage.getItem(widthKey)||'{}');
-      for(const [s,value] of Object.entries(settings)){
-        const n=fromISO(s);
-        if(Number.isFinite(n)&&(value==='full'||(Number.isFinite(value)&&value>0)))widths.set(n,value);
-      }
-    }catch{layoutSaved=false}
-    try{
-      const saved=JSON.parse(localStorage.getItem(heightKey)||'{}');
-      for(const [key] of fields){
-        if(Number.isFinite(saved[key])&&saved[key]>0)rowScales.set(key,saved[key]);
-      }
-    }catch{rowSaved=false}
     localStorage.setItem(viewKey,folded?'week':'line');
   }catch{storeOK=false}
   updateNotice();
@@ -682,12 +712,45 @@ function persist(n,r){
   updateNotice();
   if(!cloudApplying)changedLocally();
 }
-function saveWidths(){
+function storedSize(group){
+  const raw=localStorage.getItem(sizeKeys[group]);
+  if(raw===null)return;
+  const value=JSON.parse(raw);
+  // Previous versions saved an empty object after a table reset.
+  if(value&&typeof value==='object'&&!Array.isArray(value)&&!Object.keys(value).length)return;
+  return readSizes(group,value);
+}
+function loadSize(group){
   try{
-    const prefs=Object.fromEntries([...widths].map(([n,w])=>[iso(n),w]));
-    localStorage.setItem(widthKey,JSON.stringify(prefs));layoutSaved=true;
-  }catch{layoutSaved=false}
+    const value=storedSize(group);
+    if(value)sizes[group]=value;else delete sizes[group];
+    sizeErrors.delete(group);
+  }catch{sizeErrors.add(group)}
+}
+function saveSize(group,value){
+  if(!sizeErrors.has(group)&&JSON.stringify(sizes[group])===JSON.stringify(value))return;
+  // Replace the entire group so an in-flight sync keeps its original snapshot.
+  if(value)sizes[group]=value;else delete sizes[group];
+  try{
+    if(value)localStorage.setItem(sizeKeys[group],JSON.stringify(value));
+    else localStorage.removeItem(sizeKeys[group]);
+    sizeErrors.delete(group);
+  }catch{sizeErrors.add(group)}
   updateNotice();
+  if(!cloudApplying)changedLocally();
+}
+function changeSize(group,key,value){
+  const edit={[group]:{...sizes[group]}};
+  putSize(edit,group,key,value);
+  saveSize(group,edit[group]);
+}
+function refreshSize(group){
+  if(group==='tipSize')applyTipSize();
+  else if(group==='rowScales')applyHeights();
+  else{
+    for(const t of book.children)layout(t);
+    reveal(dayNode(selected??anchor),true);
+  }
 }
 function dataBounds(){
   for(const n of entries.keys()){lo=Math.min(lo,n);hi=Math.max(hi,Math.min(n+1,lastDay))}
@@ -714,7 +777,7 @@ function metrics(track){
   return {rail,space,cols,normal:Math.floor(space/cols*64)/64};
 }
 function setWidth(d,m){
-  const requested=widths.get(dayNumber(d));
+  const requested=sizes.columnWidths?.[iso(dayNumber(d))];
   const w=requested==='full'?m.space:(requested??m.normal);
   d.style.width=clamp(w,Math.min(116,m.space),m.space)+'px';
 }
@@ -735,12 +798,10 @@ function reveal(d,center=false){
   if(Math.abs(delta)>.5)t.scrollLeft+=delta;
 }
 function resizeDay(d,value){
-  const n=dayNumber(d);
-  if(value==null)widths.delete(n);else widths.set(n,value);
+  changeSize('columnWidths',iso(dayNumber(d)),value??undefined);
   setWidth(d,metrics(d.parentNode));
   // Keep the active editor, IME composition, selection and undo stack intact.
   reveal(d,true);
-  saveWidths();
 }
 function selectRow(key,track){
   book.dataset.row=key;rowTrack=track;
@@ -754,15 +815,15 @@ function rowGeometry(track){
   const max=Math.max(96,book.clientHeight-header-4);
   return fields.map(([key],i)=>{
     const normal=area*shares[i];
-    return {key,normal,max,height:clamp(normal*(rowScales.get(key)??1),56,max)};
+    return {key,normal,max,height:clamp(normal*(sizes.rowScales?.[key]??1),56,max)};
   });
 }
 function applyHeights(track=book.firstElementChild){
   if(!track)return;
-  if(rowScales.size){
+  if(sizes.rowScales){
     for(const {key,height} of rowGeometry(track))book.style.setProperty('--'+key+'-h',height+'px');
   }
-  book.classList.toggle('sized',rowScales.size>0);
+  book.classList.toggle('sized',!!sizes.rowScales);
 }
 function adjustRow(track,key,turns){
   const i=fields.findIndex(([k])=>k===key);
@@ -770,17 +831,14 @@ function adjustRow(track,key,turns){
   const label=track.firstElementChild.children[i+1];
   const before=label.getBoundingClientRect().top;
   const {normal,max,height}=rowGeometry(track)[i];
-  if(turns===null)rowScales.delete(key);
-  else rowScales.set(key,clamp(height*Math.pow(1.20,turns),56,max)/normal);
+  const next=turns===null?undefined:clamp(height*Math.pow(1.20,turns),56,max);
+  if(next===height)return;
+  changeSize('rowScales',key,next===undefined?undefined:next/normal);
   applyHeights(track);
   // Growing earlier weeks must not push the week being edited out of view.
   const box=label.getBoundingClientRect(),viewport=book.getBoundingClientRect();
   const y=clamp(before,viewport.top,Math.max(viewport.top,viewport.bottom-box.height));
   if(Math.abs(box.top-y)>.5)book.scrollTop+=box.top-y;
-  try{
-    localStorage.setItem(heightKey,JSON.stringify(Object.fromEntries(rowScales)));rowSaved=true;
-  }catch{rowSaved=false}
-  updateNotice();
 }
 function wheelTurns(e){
   if(!e.deltaY||e.ctrlKey===e.altKey)return 0;
@@ -808,13 +866,12 @@ function zoom(e){
   const {space,w}=xRange(d);
   e.preventDefault();
   const desired=clamp(Math.round(w*Math.pow(1.28,turns)),Math.min(116,space),space);
+  if(Math.abs(desired-w)<.5)return;
   resizeDay(d,desired>=space?'full':desired);
 }
 book.addEventListener('wheel',zoom,{passive:false});
 $('reset').onclick=()=>{
-  closePop();widths.clear();saveWidths();
-  for(const t of book.children)layout(t);
-  reveal(dayNode(selected??anchor),true);
+  closePop();saveSize('columnWidths');refreshSize('columnWidths');
 };
 // Replace [from,to) with "length" characters. The rest shifts without recoloring.
 function spliceMarks(runs,from,to,length,style){
@@ -1066,7 +1123,7 @@ function newDay(n){
   stamp.ondblclick=()=>{
     select(n);
     const {space,w}=xRange(d);
-    resizeDay(d,w>=space-1||widths.has(n)?null:'full');
+    resizeDay(d,w>=space-1||sizes.columnWidths?.[date]!==undefined?null:'full');
   };
   d.append(stamp);
   const r=entries.get(n)||fresh();d.record=r;
@@ -1297,33 +1354,28 @@ function saveTip(){
   if(!cloudApplying)changedLocally();
 }
 bindEdits(tipText,tipRecord,'tip',saveTip);
-function applyTipSize(size){
+function applyTipSize(){
   for(const key of ['width','height']){
-    const value=size?.[key];
+    const value=sizes.tipSize?.[key];
     if(Number.isFinite(value)&&value>0)tipPanel.style.setProperty('--tip-'+key,value+'px');
     else tipPanel.style.removeProperty('--tip-'+key);
   }
   if(tipPanel.open)alignInk(tipText);
 }
-function resizeTip(size){
-  applyTipSize(size);
-  try{
-    if(size) localStorage.setItem(tipSizeKey,JSON.stringify(size));
-    else localStorage.removeItem(tipSizeKey);
-    tipSizeSaved=true;
-  }catch{tipSizeSaved=false}
-  updateNotice();
-}
 tipPanel.addEventListener('wheel',e=>{
   const turns=wheelTurns(e);
   if(!turns)return;
   e.preventDefault();
-  const {width,height}=tipPanel.getBoundingClientRect();
-  const factor=Math.pow(1.28,turns);
-  if(e.ctrlKey)resizeTip({width:clamp(Math.round(width*factor),320,innerWidth*.94),height});
-  else resizeTip({width,height:clamp(Math.round(height*factor),268,innerHeight*.92)});
+  // The other axis may be visually clipped on this screen. Keep its saved value.
+  const key=e.ctrlKey?'width':'height';
+  const current=tipPanel.getBoundingClientRect()[key];
+  const next=clamp(Math.round(current*Math.pow(1.28,turns)),e.ctrlKey?320:268,
+                   e.ctrlKey?innerWidth*.94:innerHeight*.92);
+  if(Math.abs(current-next)<.5)return;
+  changeSize('tipSize',key,next);
+  applyTipSize();
 },{passive:false});
-$('tipTitle').ondblclick=()=>resizeTip(null);
+$('tipTitle').ondblclick=()=>{saveSize('tipSize');applyTipSize()};
 $('tipBtn').onclick=()=>{
   closePop();tipStatus();tipPanel.showModal();alignInk(tipText);
 };
@@ -1415,9 +1467,9 @@ setInterval(midnight,30000);
 window.addEventListener('focus',midnight);
 window.addEventListener('storage',e=>{
   if(e.key===fontKey&&e.storageArea===localStorage){setFont(Number(e.newValue));return}
-  if(e.key===tipSizeKey&&e.storageArea===localStorage){
-    try{applyTipSize(JSON.parse(e.newValue))}catch{applyTipSize(null)}
-    return;
+  const group=sizeGroups.find(k=>sizeKeys[k]===e.key);
+  if(group&&e.storageArea===localStorage){
+    loadSize(group);refreshSize(group);updateNotice();return;
   }
   if((e.key===tipKey||e.key===oldTipKey)&&e.storageArea===localStorage){
     if(tipSaved)loadTip();
@@ -1445,7 +1497,7 @@ let connected=false,cloudBusy=false,cloudApplying=false,cloudDirty=false;
 let timer,again=false,retryMs=20000,review=null,lastCheck=0,ready=false;
 let declinedRecovery=null;
 const panel=$('cloudPanel');
-const localSnapshot=()=>({days:Object.fromEntries(sorted().map(([n,r])=>[iso(n),readDay(r)])),...readTip(tipRecord)});
+const localSnapshot=()=>({days:Object.fromEntries(sorted().map(([n,r])=>[iso(n),readDay(r)])),...readTip(tipRecord),...sizes});
 function failure(code,message){return Object.assign(new Error(message),{code})}
 async function request(op,args={}){
   let result;
@@ -1534,6 +1586,7 @@ function checkRecovered(source,remote,local,base){
   declinedRecovery=null;
 }
 function checkStorage(){
+  if(sizeErrors.size)throw failure('disk',$('notice').textContent);
   if(!storeOK||tipText.disabled||!tipSaved||failed.size||unread.size)throw failure('disk','有本机记录未能读写。请先导出备份，暂不更新云端。');
 }
 function withLock(job){
@@ -1547,7 +1600,9 @@ function assertFreshTab(snapshot){
     const date=key.slice(prefix.length);if(!Number.isFinite(fromISO(date)))continue;
     const row=readDay(JSON.parse(localStorage.getItem(key)));if(hasContent(row))actual[date]=row;
   }
-  if(!DayMerge.same(snapshot,{days:actual,...storedTip()}))
+  const stored={days:actual,...storedTip()};
+  for(const group of sizeGroups)stored[group]=storedSize(group);
+  if(!DayMerge.same(snapshot,stored))
     throw failure('tab','另一个窗口也在编辑。请先导出备份并重新打开，避免覆盖。');
 }
 function useCloud(start,confirmed){
@@ -1559,6 +1614,10 @@ function useCloud(start,confirmed){
     localStorage.setItem(savedBefore,DayMerge.encode(current));
     cloudApplying=true;
     try{
+      for(const group of sizeGroups){
+        if(JSON.stringify(current[group])===JSON.stringify(combined[group]))continue;
+        saveSize(group,combined[group]);refreshSize(group);
+      }
       if(!sameCell(cell(current,'tip'),cell(combined,'tip'))){setTip(combined);saveTip()}
       const updates=new Set([...Object.keys(current.days),...Object.keys(combined.days)]);
       let daysChanged=false;
@@ -1597,22 +1656,34 @@ function useCloud(start,confirmed){
   if(!cloudDirty)localStorage.removeItem(pendingKey);
   else{localStorage.setItem(pendingKey,'1');again=true}
 }
+function sizeLabel(group,field){
+  if(group==='tipSize')return field==='width'?'便签宽度':'便签高度';
+  if(group==='columnWidths')return field+' 列宽';
+  return '「'+fields.find(([key])=>key===field)[1]+'」行高';
+}
+function sizeDescription(group,value){
+  if(value===undefined)return '默认';
+  if(value==='full')return '整列铺满可用宽度';
+  return group==='rowScales'?Number((value*100).toFixed(2))+'%':Number(value.toFixed(2))+' px';
+}
 function showConflict(){
   const c=review.conflicts[review.i],box=$('conflictBox');
-  const label=c.field==='tip'?'全局便签':c.date+' · '+fields.find(([key])=>key===c.field)[1];
+  const label=c.group?sizeLabel(c.group,c.field):
+    c.field==='tip'?'全局便签':c.date+' · '+fields.find(([key])=>key===c.field)[1];
   box.replaceChildren(el('strong','',label+'  ('+(review.i+1)+'/'+review.conflicts.length+')'));
   for(const [key,name] of [['local','保留本机'],['remote','保留有道'],['both','两份都保留']]){
-    if(key==='both'&&(!c.local.text||!c.remote.text))continue;
+    if(key==='both'&&(c.group||!c.local.text||!c.remote.text))continue;
     const l=el('label'),input=el('input');
     input.name='version';input.type='radio';input.value=key;
     l.append(input,el('span','',name));box.append(l);
     if(key!=='both'){
       const preview=el('pre');
-      paintText(preview,c[key].text||'（已清空）',c[key].marks);
+      if(c.group)preview.textContent=sizeDescription(c.group,c[key]);
+      else paintText(preview,c[key].text||'（已清空）',c[key].marks);
       box.append(preview);
     }
   }
-  showStatus('需要合并',(c.field==='tip'?'全局便签':'同一格')+'在两处被改过。确认前不会覆盖两边的记录。','problem');
+  showStatus('需要合并',(c.group?label:c.field==='tip'?'全局便签':'同一格')+'在两处被改过。确认前不会覆盖两边的记录。','problem');
   controls();
 }
 function choose(){
@@ -1625,7 +1696,8 @@ function choose(){
     value={text:c.local.text+'\n'+c.remote.text,
            marks:c.local.marks.concat(c.remote.marks.map(([a,b,s])=>[a+shift,b+shift,s]))};
   }
-  if(c.field==='tip')putCell(r,'tip',value);
+  if(c.group)putSize(r,c.group,c.field,value);
+  else if(c.field==='tip')putCell(r,'tip',value);
   else{
     const row=r.days[c.date]??=fresh();
     putCell(row,c.field,value);if(!hasContent(row))delete r.days[c.date];
@@ -1643,7 +1715,7 @@ async function transaction(key,resolved){
   checkRecovered(result,remote,start,base);
   const useChoice=resolved&&DayMerge.same(resolved.start,start)&&
     DayMerge.same(resolved.remote,remote)&&DayMerge.same(resolved.base,base);
-  const merged=useChoice?{days:resolved.days,...readTip(resolved),conflicts:[]}:DayMerge.merge(base,start,remote);
+  const merged=useChoice?{...resolved,conflicts:[]}:DayMerge.merge(base,start,remote);
   if(merged.conflicts.length){
     review={...merged,start,base,remote,i:0};
     showConflict();if(!book.contains(document.activeElement))openCloud();

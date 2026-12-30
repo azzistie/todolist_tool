@@ -134,6 +134,60 @@ static class SyncSession
         Request(new { op = "write", expected = plain, text = original });
     }
 
+    static void CheckSizes(string original)
+    {
+        // An empty tip can have a custom size, even on just one axis.
+        Map doc = Json.Deserialize<Map>(original);
+        string current = original;
+        foreach (object size in new object[] {
+            new { width = 763.5 }, new { height = 100000 }, new { width = 800, height = 430.125 }
+        }) {
+            doc["tipSize"] = size;
+            string text = Json.Serialize(doc);
+            Request(new { op = "write", expected = current, text });
+            if ((string)Request(new { op = "read" })["text"] != text)
+                throw new Exception("Tip size changed on round trip");
+            current = text;
+        }
+
+        foreach (object bad in new object[] {
+            null, 42, "large", new Map(), new int[0], new { width = 0 },
+            new { height = -1 }, new { width = 100000.1 }, new { width = "500" },
+            new { height = true }, new { width = new[] { 500 } }, new { height = (object)null },
+            new { width = 400, other = 10 }, new { width = 400, height = false }
+        }) {
+            doc["tipSize"] = bad;
+            Request(new { op = "write", expected = current, text = Json.Serialize(doc) }, "format");
+        }
+        if (Youdao.Note != current) throw new Exception("Invalid tip size overwrote the note");
+        Youdao.Note = Json.Serialize(doc);
+        Request(new { op = "read" }, "format");
+        Youdao.Note = current;
+
+        doc["tipSize"] = new { width = 640, height = 420 };
+        doc["tip"] = "便签";
+        doc["tipMarks"] = "[[0,2,1]]";
+        doc["columnWidths"] = new Map { { "2026-01-01", 212 }, { "2026-01-02", "full" } };
+        doc["rowScales"] = new { goal = 0.8, run = 1.2, detail = 1.75 };
+        string sized = Json.Serialize(doc);
+        Request(new { op = "write", expected = current, text = sized });
+        if ((string)Request(new { op = "read" })["text"] != sized)
+            throw new Exception("Sizes changed on round trip");
+        doc["columnWidths"] = new Map { { "2026-02-29", "full" } };
+        Request(new { op = "write", expected = sized, text = Json.Serialize(doc) }, "format");
+        doc.Remove("columnWidths");
+        doc["rowScales"] = new { unknown = 1.2 };
+        Request(new { op = "write", expected = sized, text = Json.Serialize(doc) }, "format");
+        if (Youdao.Note != sized) throw new Exception("Invalid table size overwrote the note");
+        doc.Remove("rowScales");
+        doc.Remove("tipSize");
+        string reset = Json.Serialize(doc);
+        Request(new { op = "write", expected = sized, text = reset });
+        if ((string)Request(new { op = "read" })["text"] != reset)
+            throw new Exception("Resetting size changed tip text or colors");
+        Request(new { op = "write", expected = reset, text = original });
+    }
+
     static void CheckLegacyCleanup()
     {
         string root = Path.Combine(Path.GetTempPath(), "todolist-legacy-" + Guid.NewGuid().ToString("N"));
@@ -192,6 +246,7 @@ static class SyncSession
         if ((string)Request(new { op = "read" })["text"] != text) throw new Exception("Write failed");
         CheckTip(text);
         CheckTipMarks(text);
+        CheckSizes(text);
 
         Request(new { op = "logout" });
         CheckStatus(false);

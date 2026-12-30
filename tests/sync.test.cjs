@@ -107,6 +107,49 @@ for(const raw of invalidTips){
 }
 console.log('PASS: colored tip wire format, backups, color-only conflicts, removal and validation');
 
+// Sizes are independent of text and marks. A column can have a width even
+// when its date has no entries. Unset dimensions keep the device default.
+const sized={
+  ...coloredTip,tipSize:{width:740,height:612.5},
+  columnWidths:{'2026-01-02':'full','2026-01-01':251},rowScales:{run:1.2,goal:.7}
+};
+const sizeWire=DayMerge.encode(sized,true);
+const sizeOnly={days:{},tipSize:{height:514},rowScales:{detail:1.125}};
+const sizeOnlyWire=DayMerge.encode(sizeOnly,true);
+assert(DayMerge.same(DayMerge.decode(sizeWire),sized));
+assert(DayMerge.same(DayMerge.decode(sizeOnlyWire),sizeOnly));
+assert(!DayMerge.same(coloredTip,sized));
+assert(!Object.hasOwn(JSON.parse(sizeOnlyWire),'tip'));
+assert(!Object.hasOwn(JSON.parse(coloredWire),'columnWidths'));
+assert(DayMerge.same(DayMerge.merge(null,{days:{}},sized),sized));
+assert(DayMerge.same(DayMerge.merge(coloredTip,sized,coloredTip),sized));
+const widthEdit={...coloredTip,tipSize:{width:740},columnWidths:{'2026-01-01':251},rowScales:{run:1.2}};
+const heightEdit={...withTip,tipSize:{height:612.5},columnWidths:{'2026-01-02':'full'},rowScales:{goal:.7}};
+for(const [a,b] of [[widthEdit,heightEdit],[heightEdit,widthEdit]]){
+  const result=DayMerge.merge(withTip,a,b);
+  assert.equal(result.conflicts.length,0);
+  assert(DayMerge.same(result,sized));
+}
+assert(DayMerge.same(DayMerge.merge(sized,sized,coloredTip),coloredTip));
+assert(DayMerge.same(DayMerge.merge(sized,widthEdit,sized),widthEdit));
+const changedSizes={...sized,tipSize:{width:600},columnWidths:{'2026-01-01':'full'},rowScales:{run:1.6}};
+const sizeConflict=DayMerge.merge(sized,coloredTip,changedSizes);
+assert.deepEqual(Array.from(sizeConflict.conflicts,c=>[c.group,c.field,c.local,c.remote]),[
+  ['tipSize','width',undefined,600],['columnWidths','2026-01-01',undefined,'full'],
+  ['rowScales','run',undefined,1.6]
+]);
+for(const c of sizeConflict.conflicts)context.putSize(sizeConflict,c.group,c.field,c.remote);
+assert(DayMerge.same(sizeConflict,changedSizes));
+const invalidSizes=[
+  {tipSize:null},{tipSize:{}},{tipSize:[]},{tipSize:{width:'540'}},{tipSize:{height:-1}},
+  {tipSize:{width:100001}},{tipSize:{length:500}},{columnWidths:{'2026-02-29':100}},
+  {columnWidths:{'2026-01-02':0}},{columnWidths:{'2026-01-01':'auto'}},{columnWidths:{}},
+  {rowScales:{run:'full'}},{rowScales:{detail:1001}},{rowScales:{goal:true}},{rowScales:{tip:1}}
+].map(value=>JSON.stringify({format:'dayfold-v2',days:{},...value}));
+for(const raw of invalidSizes)assert.throws(()=>DayMerge.decode(raw));
+assert.throws(()=>DayMerge.decode('{"format":"dayfold-v2","days":{},"tipSize":{"width":410,"width":520}}'));
+console.log('PASS: size-only sync, legacy migration, independent edits, resets, conflicts and validation');
+
 // Existing Markdown notes may escape only the opening brackets.
 const original = JSON.stringify({format: 'dayfold-v2', days});
 const escaped = original.replace('[[26', '\\[\\[26');
@@ -140,8 +183,8 @@ badMarks.days['2026-01-01'].marks.detail='[[26,48,19]]';
 const bad = [escaped.replace('48,11', '99,11'), escaped.replace('goal', 'unknown'),
   JSON.stringify(badMarks), escaped + 'extra', original.replace('任务 *','任务 \\q')];
 const validNotes = [wire, local, original, escaped, both, tipWire, safeNote, oldNote, damaged];
-validNotes.push(coloredLocal,coloredWire);
-const notes = [...validNotes, ...bad,...invalidTips];
+validNotes.push(coloredLocal,coloredWire,sizeWire,sizeOnlyWire);
+const notes = [...validNotes, ...bad,...invalidTips,...invalidSizes];
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'todolist-sync-'));
 const exe = path.join(tmp, 'SyncReader.exe');
 const sessionExe = path.join(tmp, 'SyncSession.exe');
@@ -157,7 +200,8 @@ try {
   assert.equal(results.length, notes.length);
   for (const [i, result] of results.entries()) {
     assert.equal(result.ok, i < validNotes.length, 'Cloud validation case ' + i);
-    const expected=[coloredLocal,coloredWire].includes(notes[i])?coloredTip:
+    const expected=notes[i]===sizeWire?sized:notes[i]===sizeOnlyWire?sizeOnly:
+      [coloredLocal,coloredWire].includes(notes[i])?coloredTip:
       [safeNote,oldNote,damaged].includes(notes[i])?special:notes[i]===tipWire?withTip:data;
     if (result.ok) assert(DayMerge.same(expected,DayMerge.decode(result.text)));
     if (notes[i]===damaged) assert.equal(result.text,oldNote);
