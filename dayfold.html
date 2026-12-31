@@ -291,9 +291,12 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
 }
 #statsMerge,#statsView,#mergeBar button,.editGroup{font-size:.825rem;font-weight:550}
 #statsView{border:1px solid var(--line);color:#36544b}
-#statsMerge,.editGroup{color:var(--green);background:#eff8f5;border:1px solid #cde6de}
-#statsMerge:hover,.editGroup:hover{background:#e2f3ec}
+#statsMerge,#mergedMerge,.editGroup{color:var(--green);background:#eff8f5;border:1px solid #cde6de}
+#statsMerge:hover,#mergedMerge:hover,.editGroup:hover{background:#e2f3ec}
 #statsMerge svg{width:16px;height:16px}
+.mergedHeading{display:flex;align-items:center;gap:8px;grid-column:1/3;white-space:nowrap}
+#mergedMerge{min-height:26px;padding:0 7px;font-size:.75rem}
+#mergeSide{color:var(--green);font-weight:600}
 #mergeBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 20px;background:#f6faf9;border-bottom:1px solid var(--line)}
 #mergeBar input,#mergeBar select{font:inherit;border:1px solid #c6d7d2;color:inherit;background:white;padding:6px 9px;min-width:0;border-radius:6px;height:35px}
 #mergeBar select{max-width:min(160px,100%)}
@@ -330,6 +333,7 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
  .comparing .statsBody:before{display:none}
  .comparing .statsFigure{width:min(100%,190px);margin-bottom:0}
  .comparing .statsRows{grid-column:1/-1}
+ .pickingMerged #mergedRows{grid-row:2}
  .comparing .statList{max-height:245px}
  #mergeBar{padding:10px;gap:6px}
  #mergeBar select{max-width:42%}
@@ -342,6 +346,8 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
  .statsHead:has(#statsView:not([hidden])) .statsDateNav{order:1;flex-basis:100%;justify-content:space-between}
 }
 @media(max-width:455px){
+ .mergedHeading{gap:3px;font-size:.75rem}
+ #mergedMerge{padding-inline:4px}
  .statsHead{flex-wrap:wrap;gap:5px}
  .statsHead strong{margin-right:auto}
  .statsDateNav{order:1;flex-basis:100%;justify-content:space-between}
@@ -409,6 +415,7 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
     <button class="icon" id="statsClose" title="关闭 (Esc)" aria-label="关闭统计" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
   </div>
   <div id="mergeBar" role="group" aria-label="合并统计事项" hidden>
+    <span id="mergeSide" hidden>合并右图</span>
     <select id="mergeMode" aria-label="新建或编辑分组"></select>
     <input id="mergeName" aria-label="合并后的名称，可选填" autocomplete="off" placeholder="勾选后自动命名，可修改">
     <span id="mergeCount" aria-live="polite"></span>
@@ -431,7 +438,13 @@ header{flex:none;position:relative;z-index:3;justify-content:space-between;heigh
       <div id="statsList" class="statList"></div>
     </div>
     <div class="statsRows" id="mergedRows" hidden>
-      <div class="statsColumns statsGrid"><span id="mergedLabel"></span><span>耗时</span><span>占比</span></div>
+      <div class="statsColumns statsGrid">
+        <div class="mergedHeading">
+          <span id="mergedLabel"></span>
+          <button id="mergedMerge" aria-controls="mergeBar" title="勾选合并后的分组或单个事项继续合并">继续合并</button>
+        </div>
+        <span>耗时</span><span>占比</span>
+      </div>
       <div id="mergedList" class="statList"></div>
     </div>
   </div>
@@ -856,24 +869,58 @@ function timeBreakdown(text,splitOnBlank=false){
 // a change of the blank-line filter, partition the current items again.
 function readTimeGroups(raw){
   if(raw===null)return [];
-  const groups=JSON.parse(raw),labels=new Set(),assigned=new Set();
+  const groups=JSON.parse(raw);
+  validateTimeGroups(groups);
+  return groups;
+}
+function validateTimeGroups(groups,parent){
+  const labels=new Set(),assigned=new Set();
   if(!Array.isArray(groups))throw Error('分组列表无效');
   for(const group of groups){
     if(typeof group?.name!=='string'||!group.name.trim()||labels.has(group.name)||
        !Array.isArray(group.members)||group.members.length<2)throw Error('统计分组无效');
     labels.add(group.name);
     for(const name of group.members){
-      if(typeof name!=='string'||!name||assigned.has(name))throw Error('统计事项重复或无效');
+      if(typeof name!=='string'||!name||assigned.has(name)||(parent&&!parent.has(name)))throw Error('统计事项重复或无效');
       assigned.add(name);
     }
+    if(group.children!==undefined)validateTimeGroups(group.children,new Set(group.members));
   }
-  return groups;
 }
 function timeGroupName(names,reserved){
   const base=[...names].join('、');
   let title=base;
   for(let n=2;reserved.has(title);n++)title=base+'（'+n+'）';
   return title;
+}
+// Group indices are numbers, original names are strings. A later diary entry
+// can share its title with a saved group without becoming the same selection.
+const statItemKey=item=>item.index??item.name;
+function combineTimeGroups(groups,keys,name){
+  const members=[],children=[];
+  for(const key of keys){
+    if(typeof key==='string')members.push(key);
+    else{
+      const group=groups[key];
+      // Include filtered-out members, not just the intervals visible today.
+      children.push(group);
+      for(const member of group.members)members.push(member);
+    }
+  }
+  // Only flat membership contributes time. Children restore the prior level.
+  const next=groups.filter((_,i)=>!keys.has(i));
+  next.push(children.length?{name,members,children}:{name,members});
+  return next;
+}
+function splitTimeGroup(groups,index){
+  const next=groups.filter((_,i)=>i!==index);
+  const reserved=new Set(next.map(g=>g.name));
+  for(const child of groups[index].children??[]){
+    const name=timeGroupName([child.name],reserved);
+    next.push({...child,name});
+    reserved.add(name);
+  }
+  return next;
 }
 function groupTimeItems(items,groups){
   const owner=new Map(),buckets=new Map(),result=[];
@@ -1617,29 +1664,31 @@ function loadTimeGroups(){
   }
   catch{statGroups=[];mergeAlert('本机分组读取失败，已保留原始统计。')}
 }
-function startMerge(index){
+function startMerge(index,right=false){
   const group=statGroups[index],taken=new Map();
-  statGroups.forEach((g,i)=>{
+  if(!right)statGroups.forEach((g,i)=>{
     if(i!==index)for(const name of g.members)taken.set(name,g.name);
   });
-  mergeDraft={index,names:new Set(group?.members),taken,autoName:''};
+  mergeDraft={index,right,keys:new Set(group?.members),taken,autoName:''};
   const mode=$('mergeMode');
-  mode.hidden=!statGroups.length;
+  mode.hidden=right||!statGroups.length;
   mode.replaceChildren(new Option('新建分组','-1'),...statGroups.map((g,i)=>new Option('编辑 · '+g.name,String(i))));
   mode.value=String(index);
   $('mergeName').value=group?.name??'';
   $('mergeApply').textContent=group?'保存修改':'确认合并';
   $('mergeRemove').hidden=!group;
+  $('mergeRemove').textContent=group?.children?.length?'拆回上一级':'拆分';
   mergeAlert();
   renderStats();
 }
 function updateSelection(){
-  const {names,index}=mergeDraft;
-  const chosen=statsData.items.filter(item=>names.has(item.name));
+  const {keys,index,right,options}=mergeDraft;
+  const chosen=Array.from(keys,key=>options.get(key)).filter(Boolean);
   const seconds=chosen.reduce((n,item)=>n+item.seconds,0);
-  const reserved=new Set(statGroups.filter((g,i)=>i!==index).map(g=>g.name));
-  for(const item of statsData.items)if(!names.has(item.name))reserved.add(item.name);
-  const input=$('mergeName'),autoName=timeGroupName(names,reserved);
+  const reserved=new Set(statGroups.filter((_,i)=>i!==index&&!keys.has(i)).map(g=>g.name));
+  for(const [key,item] of options)if(!keys.has(key))reserved.add(item.name);
+  const labels=right?chosen.map(item=>item.name):keys;
+  const input=$('mergeName'),autoName=timeGroupName(labels,reserved);
   // Follow selection order until the user supplies a custom title.
   if(input.value===mergeDraft.autoName||(!input.value.trim()&&document.activeElement!==input))
     input.value=autoName;
@@ -1652,10 +1701,18 @@ function updateSelection(){
 }
 function saveTimeGroup(remove=false){
   if(!mergeDraft||(!remove&&$('mergeApply').disabled))return;
-  const {index,names}=mergeDraft;
-  const next=statGroups.slice();
-  if(remove)next.splice(index,1);
-  else next[index<0?next.length:index]={name:mergeDraft.title,members:[...names]};
+  const {index,keys,title,right}=mergeDraft;
+  let next;
+  if(remove)next=splitTimeGroup(statGroups,index);
+  else if(right)next=combineTimeGroups(statGroups,keys,title);
+  else{
+    next=statGroups.slice();
+    const group={name:title,members:[...keys]};
+    // A manual edit can remove members. Only intact subgroups can be restored.
+    const children=statGroups[index]?.children?.filter(g=>g.members.every(key=>keys.has(key)));
+    if(children?.length)group.children=children;
+    next[index<0?next.length:index]=group;
+  }
   try{
     const key=groupKey();
     if(next.length)localStorage.setItem(key,JSON.stringify(next));
@@ -1667,6 +1724,7 @@ function saveTimeGroup(remove=false){
   renderStats();
 }
 $('statsView').onclick=()=>{setOriginalOnly(!originalOnly);renderStats()};
+$('mergedMerge').onclick=()=>startMerge(-1,true);
 $('statsMerge').onclick=()=>{
   const taken=new Set(statGroups.flatMap(g=>g.members));
   const free=statsData.items.filter(item=>!taken.has(item.name)).length;
@@ -1688,7 +1746,7 @@ function statDetails(item){
   if(item.members){
     const edit=el('button','editGroup','编辑或拆分');
     edit.onclick=()=>startMerge(item.index);
-    details.append(edit);
+    if(!mergeDraft)details.append(edit);
     for(const member of item.members){
       const heading=el('div','statMember');
       heading.append(el('span','',member.name),el('span','statShare',durationText(member.seconds)));
@@ -1742,7 +1800,8 @@ function drawStats(items,links,merged=false){
     button.setAttribute('aria-expanded','false');
     button.title=members?'查看分组明细、编辑或拆分':'查看时段和续行';
     let check;
-    if(mergeDraft){
+    if(mergeDraft&&mergeDraft.right===merged){
+      const key=statItemKey(item);
       const line=el('div','statPick');
       check=el('input');check.type='checkbox';
       check.setAttribute('aria-label','选择 '+name);
@@ -1751,9 +1810,9 @@ function drawStats(items,links,merged=false){
         check.disabled=true;check.title='已归入「'+owner.name+'」';
         title.append(el('small','','已分组'));
       }
-      check.checked=mergeDraft.names.has(name);
+      check.checked=mergeDraft.keys.has(key);
       check.onchange=()=>{
-        if(check.checked)mergeDraft.names.add(name);else mergeDraft.names.delete(name);
+        if(check.checked)mergeDraft.keys.add(key);else mergeDraft.keys.delete(key);
         updateSelection();
       };
       line.append(check,button);row.append(line);
@@ -1798,23 +1857,36 @@ function renderStats(){
   const data=statsData,date=iso(statsDay);
   const combined=groupTimeItems(data.items,statGroups);
   const canCompare=!mergeDraft&&combined.some(item=>item.members);
-  const comparing=canCompare&&!originalOnly;
+  const pickingRight=!!mergeDraft?.right;
+  const comparing=pickingRight||(canCompare&&!originalOnly);
   $('statsView').hidden=!canCompare;
   $('statsView').textContent=comparing?'返回原图':'查看对比';
   statsPanel.classList.toggle('comparing',comparing);
+  statsPanel.classList.toggle('pickingMerged',pickingRight);
   $('statsBody').classList.remove('hovering');
   $('mergeBar').hidden=!mergeDraft;
+  $('mergeSide').hidden=!pickingRight;
+  $('mergedMerge').hidden=!comparing||pickingRight||combined.length<2;
   $('statsMerge').hidden=!!mergeDraft||(!statGroups.length&&data.items.length<2);
-  $('statsMerge').setAttribute('aria-expanded',String(!!mergeDraft));
+  $('statsMerge').setAttribute('aria-expanded',String(!!mergeDraft&&!pickingRight));
   $('mergedFigure').hidden=$('mergedRows').hidden=!comparing;
   for(const node of [statsList,statsPie,$('mergedPie'),$('mergedList')])node.replaceChildren();
   $('statsCaption').textContent=comparing?'合并前':'总耗时';
   $('statsTotal').textContent=durationText(data.total);
   $('statsCount').textContent=comparing?data.items.length+' 项':data.count+' 个时段';
   $('statsItemsLabel').textContent=(comparing?'原始事项':'事项')+'（'+data.items.length+'）';
-  $('statsHelp').textContent=mergeDraft?'勾选至少两项即可合并，名称按勾选顺序自动生成。':
+  $('statsHelp').textContent=pickingRight?'从合并后的列表或饼图选择至少两项，可以同时选择分组和单项。':
+    mergeDraft?'勾选至少两项即可合并，名称按勾选顺序自动生成。':
     comparing?'点击合并项可查看明细、编辑或拆分。分组仅保存在本机浏览器。':statsHelp;
-  if(mergeDraft)updateSelection();
+  if(mergeDraft){
+    const options=pickingRight?combined:data.items;
+    mergeDraft.options=new Map(options.map(item=>[statItemKey(item),item]));
+    // A filter or a sync can hide a whole right-hand selection mid-edit.
+    if(pickingRight)for(const key of mergeDraft.keys){
+      if(!mergeDraft.options.has(key))mergeDraft.keys.delete(key);
+    }
+    updateSelection();
+  }
   $('statsBody').hidden=!data.total;
   $('statsEmpty').hidden=!!data.total;
   $('statsBreak').hidden=!data.hasBreak;

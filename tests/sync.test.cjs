@@ -121,6 +121,37 @@ for(const badGroup of [
 ])assert.throws(()=>readTimeGroups(JSON.stringify(badGroup)));
 console.log('PASS: manual comparison, independent groups, duration conservation and safe group validation');
 
+// The right pie can combine whole groups and individual entries repeatedly.
+const {combineTimeGroups,splitTimeGroup}=context;
+const statItemKey=vm.runInContext('statItemKey',context);
+assert.notEqual(statItemKey({index:0,name:'一组'}),statItemKey({name:'0'}));
+const joined=combineTimeGroups(rules,new Set([0,1]),'综合');
+assert.equal(joined.length,1);
+assert.deepEqual(Array.from(joined[0].members),['阅读','调试','返回','讨论']);
+const nested=combineTimeGroups(joined,new Set(['计划',0]),'计划、综合');
+const restored=readTimeGroups(JSON.stringify(nested));
+assert.deepEqual(Array.from(restored[0].members),['计划','阅读','调试','返回','讨论']);
+for(const source of [morning,stats]){
+  const view=groupTimeItems(source.items,restored);
+  const combined=view.find(item=>item.name==='计划、综合');
+  assert.equal(combined.members.length,source===morning?4:5);
+  assert.equal(view.reduce((sum,x)=>sum+x.seconds,0),source.total);
+  const entries=view.flatMap(x=>x.members??[x]);
+  assert.equal(entries.length,source.items.length);
+  assert(source.items.every(x=>entries.includes(x)));
+}
+const previous=splitTimeGroup(restored,0);
+assert.equal(JSON.stringify(previous),JSON.stringify(joined));
+assert.equal(JSON.stringify(splitTimeGroup(previous,0)),JSON.stringify(groupRules));
+const mixedGroups=combineTimeGroups(rules,new Set([0,'计划']),'工作');
+assert.equal(mixedGroups[0],rules[1]);
+assert.deepEqual(Array.from(mixedGroups[1].members),['阅读','调试','计划']);
+assert.equal(JSON.stringify(rules),JSON.stringify(groupRules));
+assert.equal(JSON.stringify(stats),originalStats);
+assert.throws(()=>readTimeGroups(JSON.stringify([{...rules[0],children:[rules[1]]}])));
+assert.throws(()=>readTimeGroups(JSON.stringify([{...joined[0],children:[rules[0],rules[0]]}])));
+console.log('PASS: repeated right-pie merges, hidden members, duration conservation and stepwise split');
+
 const days = {'2026-01-01': {
   goal: 'literal \\[ and \\] and \\*', run: '任务 *', detail: '任'.repeat(50),
   marks: {detail: [[26,48,11]]}
